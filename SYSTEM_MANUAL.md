@@ -784,7 +784,15 @@ Mission Control is configured for **On-Demand Mode**:
 ./manage_dashboard.sh uninstall
 ```
 
-### Initial One-Time Authentication Setup
+### Initial One-Time Setup & Authentication (New Users / Windows / macOS / Linux)
+
+#### 1-Prompt AI Assistant Setup (Antigravity, Claude, Cursor, etc.)
+Paste this into any AI coding assistant on Windows, macOS, or Linux:
+```text
+Clone https://github.com/amritkr1999/JobAutomation.git, check/install Python 3.9+, Git, Google Chrome, Tesseract OCR, and Ollama (llama3.1:8b) if missing, create a venv, run python setup_wizard.py, help me fill in my personal details in config.json and data/master_resume.json, run python run_all.py --status and python run_all.py --login-all so I can sign in to my job portals, and launch python dashboard.py --open.
+```
+
+#### Manual Authentication Commands
 ```bash
 # Launch interactive login across all portals
 python3 run_all.py --login-all
@@ -1555,4 +1563,5 @@ All personal, screening, credential, and portal parameters are centralized in [`
 | Gmail SMTP / IMAP `[AUTHENTICATIONFAILED]` | Standard Gmail password used instead of App Password | Google accounts require a dedicated 16-character Google App Password with 2-Factor Authentication enabled. Update `sender_app_password` in `config.json`. |
 | Mac Enters Sleep During Long Automation Runs | Default macOS power settings idling background CPU | Ensure `prevent_system_sleep: true` in `config.json`. The system automatically invokes `caffeinate -disu` via `power_utils.py`. Use `--no-screen` if you want display off while keeping the system active. |
 | Running on a Windows Laptop | Windows lacks `fcntl`, `launchd`, and macOS Keychain Chrome encryption | `platform_utils.py` handles `msvcrt` locks, UTF-8 stdio/logs, and Chrome/Tesseract discovery automatically. Install Tesseract/ffmpeg on `PATH`, re-login once per portal (`--login-<portal>`), and schedule runs via Windows Task Scheduler. |
+| Laptop Slows Down or Freezes on 8 GB RAM | `llama3.1:8b` uses ~5–6 GB RAM during LLM inference (portals themselves run sequentially, one browser at a time) | Switch `"ollama.model"` in `config.json` to `"llama3.2:3b"` or `"llama3.2:1b"` (or omit Ollama — deterministic fallbacks work without it), set `OLLAMA_KEEP_ALIVE=2m`, keep `"headless": true`, and disable unused portals. |
 | Outdated PDF Manual | Markdown documentation updated without compiling PDF | Run `python3 generate_manual_pdf.py` to regenerate publication-grade `SYSTEM_MANUAL.pdf` with outline bookmarks and typography. |

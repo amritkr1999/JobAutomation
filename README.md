@@ -126,7 +126,12 @@ The engine coordinates multiple independent platform workers via a unified orche
   ollama run llama3.1:8b
   ```
 
-### 2. Clone & Install
+### 2. Option A — 1-Prompt Setup with an AI Coding Assistant (Antigravity, Claude, Cursor, etc.)
+If you're using an AI assistant on Windows, macOS, or Linux, open a workspace folder and paste this prompt:
+
+> Clone https://github.com/amritkr1999/JobAutomation.git, check/install Python 3.9+, Git, Google Chrome, Tesseract OCR, and Ollama (llama3.1:8b) if missing, create a venv, run python setup_wizard.py, help me fill in my personal details in config.json and data/master_resume.json, run python run_all.py --status and python run_all.py --login-all so I can sign in to my job portals, and launch python dashboard.py --open.
+
+### 3. Option B — Manual Clone & Install
 ```bash
 git clone https://github.com/amritkr1999/JobAutomation.git
 cd JobAutomation
@@ -142,6 +147,14 @@ python setup_wizard.py
 The setup wizard will automatically verify dependencies, initialize local folders, and generate `config.json`, `data/master_resume.json`, and `templates/*.txt` from `.example` templates. All agents, resume filenames, email signatures, and screening Q&A defaults dynamically read your identity from `config.json` and `data/master_resume.json`.
 
 > **New User / Windows Setup Note:** After running `python setup_wizard.py`, fill in your own details in `config.json` and `data/master_resume.json`, then run `python run_all.py --login-all` once to sign in to each portal. `platform_utils.py` automatically detects Chrome, Tesseract OCR, and `ffmpeg` on Windows (`msvcrt` locking + UTF-8 logging).
+
+### 4. Performance & Low-RAM Laptop Tuning (8 GB RAM / Windows / CPU-Only)
+The automation runs portals **strictly sequentially** (one Chrome instance at a time, closed before starting the next), so browser automation itself stays lightweight. The heaviest optional component is **Ollama (`llama3.1:8b`)**, which uses ~5–6 GB RAM while loaded:
+- **16 GB+ RAM laptops:** `llama3.1:8b` runs comfortably.
+- **8 GB RAM / CPU-only laptops (prevent lag or freezing):**
+  - Switch `"ollama.model"` in `config.json` to a smaller model like `"llama3.2:3b"` (~2 GB RAM) or `"llama3.2:1b"` (~1 GB RAM) — or **skip Ollama altogether** (all pipelines automatically use deterministic and template fallbacks if Ollama is not running).
+  - Set `OLLAMA_KEEP_ALIVE=2m` in your environment so Ollama unloads the model from RAM automatically 2 minutes after each run.
+  - Keep `"headless": true` in `config.json`, set `"enabled": false` on portals you don't use, and stop the web dashboard when idle (`0 MB RAM`).
 
 ---
 
