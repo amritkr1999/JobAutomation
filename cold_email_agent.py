@@ -581,7 +581,7 @@ def enqueue_cold_leads(raw_emails, source_info="Manual Input", logs_dir=None, co
 def ensure_master_resume(config):
     """Ensure a freshly rendered Master Full Stack Developer Resume PDF exists."""
     paths = config.get('paths', {})
-    output_dir = os.path.expanduser(paths.get('output', os.path.join(BASE_DIR, 'output')))
+    output_dir = platform_utils.resolve_path(paths.get('output'), 'output', BASE_DIR)
     os.makedirs(output_dir, exist_ok=True)
     resume_path = os.path.join(output_dir, platform_utils.get_candidate_resume_filename(config))
     

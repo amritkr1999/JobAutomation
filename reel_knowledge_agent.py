@@ -416,12 +416,6 @@ def extract_knowledge_with_ollama(transcript: str, config: Dict[str, Any]) -> Op
     Passes reel transcript to local Ollama LLM to synthesize concrete system rules.
     Outputs structured JSON.
     """
-    import requests
-
-    ollama_cfg = config.get("ollama", {})
-    host = ollama_cfg.get("host", "http://localhost:11434").rstrip("/")
-    model = ollama_cfg.get("model", "llama3.1:8b")
-
     ident = platform_utils.get_candidate_identity(config)
     system_prompt = (
         f"You are an Elite Career Tech Strategist and System Automation Engineer for {ident['full_name']} ({ident['total_experience']}: {ident['tech_stack']}).\n"

@@ -319,13 +319,9 @@ def query_ai_for_answer(question_text: str, options: Optional[List[str]] = None,
     Adheres to candidate profile facts and returns concise, validated answers.
     """
     config = config or load_candidate_config()
-    ollama_cfg = config.get("ollama", {})
-    host = ollama_cfg.get("host", "http://localhost:11434").rstrip("/")
-    model = ollama_cfg.get("model", "llama3.1:8b")
 
     opts_prompt = f"Available Options (choose ONE exact string):\n{options}\n" if options else "Format: Short answer or 1-2 professional sentences.\n"
 
-    profile = config.get("profile", {})
     ident = platform_utils.get_candidate_identity(config)
     qa_bank = config.get("naukri", {}).get("qa_bank", {})
     curr_ctc = qa_bank.get("current_ctc_lpa", "12")
