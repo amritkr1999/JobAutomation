@@ -299,7 +299,17 @@
       "auto_target_applied_companies": true,
       "post_acceptance_messaging": {
         "enabled": true,
+        "fallback_to_existing_connections": true,
+        "existing_connections_max_per_run": 5,
+        "existing_connections_max_scrolls": 4,
+        "skip_if_prior_chat_exists": true,
         "max_messages_per_run": 5,
+        "existing_templates": {
+          "agency_recruiter": "Hi {first_name}, hope you're doing well! Since we're connected here on LinkedIn, I wanted to share a quick update—I'm a Java & Full Stack Developer with 3+ years of experience in Spring Boot, Microservices, React, and AWS cloud systems, actively exploring new roles. Please keep me on your radar for any relevant openings at {company} or in your client network. Best regards!",
+          "hiring_manager": "Hi {first_name}, hope you're doing well! Great being connected with you on LinkedIn. I'm a Java & Full Stack Developer with 3+ years of experience building scalable microservices and cloud backends. Would love to stay on your radar for any relevant engineering openings at {company}. Best regards!",
+          "referral_lead": "Hi {first_name}, hope you're doing well! Since we're connected here on LinkedIn, I wanted to reach out—I'm a Java & Full Stack Developer with 3+ years of experience actively exploring backend/full-stack roles. If there are any relevant openings or referral opportunities at {company}, I'd really appreciate a quick pointer or referral. Best regards!",
+          "default": "Hi {first_name}, hope you're doing well! Great staying connected here on LinkedIn. I'm a Java & Full Stack Developer with 3+ years of experience in Spring Boot, React, and AWS cloud systems, currently exploring new backend/full-stack opportunities. Would appreciate keeping in touch if any relevant roles or referrals come up. Best regards!"
+        },
         "templates": {
           "agency_recruiter": "Hi {first_name}, thanks for connecting! I'm a Java & Full Stack Developer with 3+ years of experience specializing in Spring Boot, React, and AWS cloud systems. I'm actively exploring new opportunities (immediate joiner). Would love to stay on your radar for any upcoming engineering roles at {company} or within your client network. Looking forward to staying in touch!",
           "hiring_manager": "Hi {first_name}, thanks for connecting! Noticed your engineering leadership at {company}. I'm a Java & Full Stack Developer with 3+ years of experience building scalable microservices and cloud backends. Always keen to connect with fellow engineering folks and open to discussing relevant opportunities on your team. Best regards!",

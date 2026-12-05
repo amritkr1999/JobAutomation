@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "last_updated": "2026-11-21 10:09:20",
+  "last_updated": "2026-12-05 10:06:55",
   "boolean_queries": [
     "site:linkedin.com/in/ \"hiring\" (\"Java\" OR \"Spring Boot\") \"Bengaluru\"",
     "site:greenhouse.io \"software engineer\" \"immediate joiner\"",
@@ -90,6 +90,13 @@
     "site:allstate.com entry-level jobs",
     "site:allstate.com starting salary",
     "site:vipanyglobal.com java full stack developer",
-    "site:vipanyglobal.com java developer bangalore"
+    "site:vipanyglobal.com java developer bangalore",
+    "Java Full Stack Developer job openings in Mumbai (Airoli)",
+    "#JavaDeveloper",
+    "#JavaFullStackDeveloper",
+    "#ReactJS",
+    "#SpringBoot",
+    "#Microservices",
+    "java developer job description"
   ]
 }

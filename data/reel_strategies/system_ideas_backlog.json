@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "last_updated": "2026-11-21 10:09:20",
-  "total_ideas": 63,
+  "last_updated": "2026-12-05 10:06:55",
+  "total_ideas": 78,
   "ideas": [
     {
       "id": "idea_20261030_234341_0",
@@ -695,6 +695,171 @@
       "target_module": "resume_editor",
       "status": "BACKLOG",
       "created_at": "2026-11-21 10:09:20"
+    },
+    {
+      "id": "idea_20261129_233803_0",
+      "reel_id": "reel_20261129_224151_7b9757",
+      "source_title": "OpenText Bangalore Software Developer Job Opportunity",
+      "title": "Interview Scheduling Automation",
+      "description": "Automate the process of checking interview schedules and confirming availability for F2F interviews",
+      "potential_impact": "HIGH",
+      "target_module": "linkedin",
+      "status": "BACKLOG",
+      "created_at": "2026-11-29 23:38:03"
+    },
+    {
+      "id": "idea_20261129_233803_1",
+      "reel_id": "reel_20261129_224151_7b9757",
+      "source_title": "OpenText Bangalore Software Developer Job Opportunity",
+      "title": "Job Description Parser",
+      "description": "Extract and parse job requirements from company websites to improve job matching and application success rates",
+      "potential_impact": "MEDIUM",
+      "target_module": "resume_editor",
+      "status": "BACKLOG",
+      "created_at": "2026-11-29 23:38:03"
+    },
+    {
+      "id": "idea_20261130_174613_0",
+      "reel_id": "reel_20261130_174556_cbb89f",
+      "source_title": "ATS Hacks for Data Engineer Role",
+      "title": "ATS Keyword Extractor",
+      "description": "Automatically extract key skills and responsibilities from job description to optimize resume",
+      "potential_impact": "HIGH",
+      "target_module": "resume_editor",
+      "status": "BACKLOG",
+      "created_at": "2026-11-30 17:46:13"
+    },
+    {
+      "id": "idea_20261130_174613_1",
+      "reel_id": "reel_20261130_174556_cbb89f",
+      "source_title": "ATS Hacks for Data Engineer Role",
+      "title": "Resume Keyword Suggester",
+      "description": "Suggest relevant keywords based on job description to improve resume visibility",
+      "potential_impact": "MEDIUM",
+      "target_module": "resume_editor",
+      "status": "BACKLOG",
+      "created_at": "2026-11-30 17:46:13"
+    },
+    {
+      "id": "idea_20261202_101821_0",
+      "reel_id": "reel_20261202_101800_a9181e",
+      "source_title": "ATS Hacks for Java Backed Product Software Engineer Role",
+      "title": "AI-Assisted Resume Review",
+      "description": "Integrate AI-powered resume review to suggest relevant keywords and formatting to improve ATS readability.",
+      "potential_impact": "HIGH",
+      "target_module": "resume_editor",
+      "status": "BACKLOG",
+      "created_at": "2026-12-02 10:18:21"
+    },
+    {
+      "id": "idea_20261202_101842_0",
+      "reel_id": "reel_20261202_101821_f8c059",
+      "source_title": "Senior Java Developer Job Alert: Bangalore | 5+ Years",
+      "title": "Automated Resume Screening",
+      "description": "Develop a feature that screens resumes based on the job description and required skills, and automatically rejects applications that don't meet the criteria.",
+      "potential_impact": "HIGH",
+      "target_module": "resume_editor",
+      "status": "BACKLOG",
+      "created_at": "2026-12-02 10:18:42"
+    },
+    {
+      "id": "idea_20261202_102004_0",
+      "reel_id": "reel_20261202_101944_4c6f8c",
+      "source_title": "Java Full Stack Developer Job Opening at InfoGrowth",
+      "title": "Automated Resume Screening",
+      "description": "Develop a feature that screens resumes based on required skills and experience, and flags relevant candidates for the recruiter's attention.",
+      "potential_impact": "HIGH",
+      "target_module": "resume_editor",
+      "status": "BACKLOG",
+      "created_at": "2026-12-02 10:20:04"
+    },
+    {
+      "id": "idea_20261202_102004_1",
+      "reel_id": "reel_20261202_101944_4c6f8c",
+      "source_title": "Java Full Stack Developer Job Opening at InfoGrowth",
+      "title": "Job Matching Algorithm",
+      "description": "Create an algorithm that matches job openings with candidate profiles based on skills, experience, and location.",
+      "potential_impact": "MEDIUM",
+      "target_module": "job_matching",
+      "status": "BACKLOG",
+      "created_at": "2026-12-02 10:20:04"
+    },
+    {
+      "id": "idea_20261203_113658_0",
+      "reel_id": "reel_20261203_113641_842acf",
+      "source_title": "Java Full Stack Developer Job Opportunity",
+      "title": "Resume Parser and Formatter",
+      "description": "Automatically parse and format resumes to match the required format for job applications",
+      "potential_impact": "HIGH",
+      "target_module": "resume_editor",
+      "status": "BACKLOG",
+      "created_at": "2026-12-03 11:36:58"
+    },
+    {
+      "id": "idea_20261203_113658_1",
+      "reel_id": "reel_20261203_113641_842acf",
+      "source_title": "Java Full Stack Developer Job Opportunity",
+      "title": "Job Search and Matching",
+      "description": "Use natural language processing to match job openings with candidate skills and experience",
+      "potential_impact": "MEDIUM",
+      "target_module": "linkedin",
+      "status": "BACKLOG",
+      "created_at": "2026-12-03 11:36:58"
+    },
+    {
+      "id": "idea_20261203_133959_0",
+      "reel_id": "reel_20261203_133952_040ffe",
+      "source_title": "Java Developer Job Description",
+      "title": "Job Description Parser",
+      "description": "Automatically extract key skills and requirements from job descriptions to improve resume matching and job search queries.",
+      "potential_impact": "HIGH",
+      "target_module": "resume_editor",
+      "status": "BACKLOG",
+      "created_at": "2026-12-03 13:39:59"
+    },
+    {
+      "id": "idea_20261204_134151_0",
+      "reel_id": "reel_20261204_134133_e92ea0",
+      "source_title": "ATS Hacks for AWS Cloud Security Role",
+      "title": "ATS Resume Parser",
+      "description": "Develop a feature to parse resumes and extract relevant information, such as experience, skills, and education.",
+      "potential_impact": "HIGH",
+      "target_module": "resume_editor",
+      "status": "BACKLOG",
+      "created_at": "2026-12-04 13:41:51"
+    },
+    {
+      "id": "idea_20261204_134151_1",
+      "reel_id": "reel_20261204_134133_e92ea0",
+      "source_title": "ATS Hacks for AWS Cloud Security Role",
+      "title": "Resume Keyword Extractor",
+      "description": "Create a feature to extract keywords from the job description and match them with the resume, highlighting relevant experience and skills.",
+      "potential_impact": "MEDIUM",
+      "target_module": "resume_editor",
+      "status": "BACKLOG",
+      "created_at": "2026-12-04 13:41:51"
+    },
+    {
+      "id": "idea_20261205_100655_0",
+      "reel_id": "reel_20261205_100634_829bba",
+      "source_title": "ATS Hacks for OpenText Software Developer Role",
+      "title": "Resume Keyword Extractor",
+      "description": "Automatically extract relevant keywords from the job description and suggest them for inclusion in the resume",
+      "potential_impact": "HIGH",
+      "target_module": "resume_editor",
+      "status": "BACKLOG",
+      "created_at": "2026-12-05 10:06:55"
+    },
+    {
+      "id": "idea_20261205_100655_1",
+      "reel_id": "reel_20261205_100634_829bba",
+      "source_title": "ATS Hacks for OpenText Software Developer Role",
+      "title": "ATS Optimization Tool",
+      "description": "Provide suggestions for optimizing the resume for ATS, including formatting and keyword suggestions",
+      "potential_impact": "MEDIUM",
+      "target_module": "resume_editor",
+      "status": "BACKLOG",
+      "created_at": "2026-12-05 10:06:55"
     }
   ]
 }

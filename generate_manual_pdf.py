@@ -7,8 +7,10 @@ Preformatted monospace code boxes, and exact PyMuPDF outline bookmarks.
 
 import os
 import re
+import sys
 import textwrap
 import fitz
+import platform_utils
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfbase import pdfmetrics
@@ -31,34 +33,74 @@ from PIL import Image, ImageDraw, ImageFont
 # ==============================================================================
 # 1. REGISTER FONTS
 # ==============================================================================
+def _find_font_file(candidates):
+    for p in candidates:
+        if p and os.path.exists(p):
+            return p
+    return None
+
+
 def setup_fonts():
-    font_paths = {
-        'Arial': '/System/Library/Fonts/Supplemental/Arial.ttf',
-        'Arial-Bold': '/System/Library/Fonts/Supplemental/Arial Bold.ttf',
-        'Arial-Italic': '/System/Library/Fonts/Supplemental/Arial Italic.ttf',
-        'Arial-BoldItalic': '/System/Library/Fonts/Supplemental/Arial Bold Italic.ttf',
-        'CourierNew': '/System/Library/Fonts/Supplemental/Courier New.ttf',
-        'CourierNew-Bold': '/System/Library/Fonts/Supplemental/Courier New Bold.ttf',
-        'CourierNew-Italic': '/System/Library/Fonts/Supplemental/Courier New Italic.ttf',
+    font_candidates = {
+        'Arial': [
+            '/System/Library/Fonts/Supplemental/Arial.ttf',
+            r'C:\Windows\Fonts\arial.ttf',
+            '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
+        ],
+        'Arial-Bold': [
+            '/System/Library/Fonts/Supplemental/Arial Bold.ttf',
+            r'C:\Windows\Fonts\arialbd.ttf',
+            '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+        ],
+        'Arial-Italic': [
+            '/System/Library/Fonts/Supplemental/Arial Italic.ttf',
+            r'C:\Windows\Fonts\ariali.ttf',
+            '/usr/share/fonts/truetype/liberation/LiberationSans-Italic.ttf',
+        ],
+        'Arial-BoldItalic': [
+            '/System/Library/Fonts/Supplemental/Arial Bold Italic.ttf',
+            r'C:\Windows\Fonts\arialbi.ttf',
+            '/usr/share/fonts/truetype/liberation/LiberationSans-BoldItalic.ttf',
+        ],
+        'CourierNew': [
+            '/System/Library/Fonts/Supplemental/Courier New.ttf',
+            r'C:\Windows\Fonts\cour.ttf',
+            '/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf',
+        ],
+        'CourierNew-Bold': [
+            '/System/Library/Fonts/Supplemental/Courier New Bold.ttf',
+            r'C:\Windows\Fonts\courbd.ttf',
+            '/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf',
+        ],
+        'CourierNew-Italic': [
+            '/System/Library/Fonts/Supplemental/Courier New Italic.ttf',
+            r'C:\Windows\Fonts\couri.ttf',
+            '/usr/share/fonts/truetype/liberation/LiberationMono-Italic.ttf',
+        ],
     }
-    for name, path in font_paths.items():
-        if os.path.exists(path):
+    registered = set()
+    for name, candidates in font_candidates.items():
+        path = _find_font_file(candidates)
+        if path:
             pdfmetrics.registerFont(TTFont(name, path))
-    
-    pdfmetrics.registerFontFamily(
-        'Arial',
-        normal='Arial',
-        bold='Arial-Bold',
-        italic='Arial-Italic',
-        boldItalic='Arial-BoldItalic'
-    )
-    pdfmetrics.registerFontFamily(
-        'CourierNew',
-        normal='CourierNew',
-        bold='CourierNew-Bold',
-        italic='CourierNew-Italic',
-        boldItalic='CourierNew-Bold'
-    )
+            registered.add(name)
+
+    if {'Arial', 'Arial-Bold', 'Arial-Italic', 'Arial-BoldItalic'}.issubset(registered):
+        pdfmetrics.registerFontFamily(
+            'Arial',
+            normal='Arial',
+            bold='Arial-Bold',
+            italic='Arial-Italic',
+            boldItalic='Arial-BoldItalic'
+        )
+    if {'CourierNew', 'CourierNew-Bold', 'CourierNew-Italic'}.issubset(registered):
+        pdfmetrics.registerFontFamily(
+            'CourierNew',
+            normal='CourierNew',
+            bold='CourierNew-Bold',
+            italic='CourierNew-Italic',
+            boldItalic='CourierNew-Bold'
+        )
 
 setup_fonts()
 
@@ -120,13 +162,13 @@ def ensure_architecture_diagram(output_path="assets/architecture_diagram.png"):
     draw = ImageDraw.Draw(img)
 
     try:
-        font_header = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 44)
-        font_sub = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf", 22)
-        font_col_title = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 26)
-        font_card_title = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 20)
-        font_card_desc = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf", 15)
-        font_badge = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 13)
-        font_tag = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf", 13)
+        font_header = ImageFont.truetype(_find_font_file(["/System/Library/Fonts/Supplemental/Arial Bold.ttf", r"C:\Windows\Fonts\arialbd.ttf"]) or "", 44)
+        font_sub = ImageFont.truetype(_find_font_file(["/System/Library/Fonts/Supplemental/Arial.ttf", r"C:\Windows\Fonts\arial.ttf"]) or "", 22)
+        font_col_title = ImageFont.truetype(_find_font_file(["/System/Library/Fonts/Supplemental/Arial Bold.ttf", r"C:\Windows\Fonts\arialbd.ttf"]) or "", 26)
+        font_card_title = ImageFont.truetype(_find_font_file(["/System/Library/Fonts/Supplemental/Arial Bold.ttf", r"C:\Windows\Fonts\arialbd.ttf"]) or "", 20)
+        font_card_desc = ImageFont.truetype(_find_font_file(["/System/Library/Fonts/Supplemental/Arial.ttf", r"C:\Windows\Fonts\arial.ttf"]) or "", 15)
+        font_badge = ImageFont.truetype(_find_font_file(["/System/Library/Fonts/Supplemental/Arial Bold.ttf", r"C:\Windows\Fonts\arialbd.ttf"]) or "", 13)
+        font_tag = ImageFont.truetype(_find_font_file(["/System/Library/Fonts/Supplemental/Arial.ttf", r"C:\Windows\Fonts\arial.ttf"]) or "", 13)
     except Exception:
         font_header = font_sub = font_col_title = font_card_title = font_card_desc = font_badge = font_tag = ImageFont.load_default()
 
@@ -269,12 +311,12 @@ def ensure_architecture_diagram(output_path="assets/architecture_diagram.png"):
         "Error-isolated phases: portal failures never block others"
     ], "NATIVE LAUNCHD", "#059669")
 
-    draw_card(1770, 615, 560, 140, "Screen & Power Management", "power_utils.py (caffeinate -disu)", [
-        "Spawns native macOS caffeinate -disu during active runs",
-        "Keeps Mac and display ON to prevent network or sleep halts",
-        "Restores default power-saving immediately upon completion",
+    draw_card(1770, 615, 560, 140, "Power & Cross-Platform Utils", "power_utils.py & platform_utils.py", [
+        "macOS caffeinate -disu & Windows keep-awake",
+        "Cross-platform msvcrt/fcntl locks & UTF-8 stdio",
+        "Portable path, Chrome, Tesseract & binary resolver",
         "Runs 100% headless or off-screen (zero desktop disruption)"
-    ], "POWER MGMT", "#D97706")
+    ], "POWER & OS", "#D97706")
 
     draw_card(1770, 775, 560, 150, "State & Persistence Ledgers", "logs/ directory", [
         "Full application tracking across all portals (JSON ledgers)",
@@ -492,7 +534,7 @@ def build_manual_pdf(manual_path="SYSTEM_MANUAL.md", output_pdf="SYSTEM_MANUAL.p
         Spacer(1, 8),
         Paragraph(
             "<font color='#38BDF8'><b>Core Portal Coverage:</b></font> Naukri.com &bull; Instahyre &bull; LinkedIn &bull; Indeed India &bull; Shine.com &bull; Wellfound &bull; Jobgether &bull; Foundit &bull; Cold Email OCR Pipeline<br/>"
-            "<font color='#38BDF8'><b>Autonomous Architecture:</b></font> 100% Native macOS <font face='CourierNew'>launchd</font> Daemons &bull; Screen Keep-Awake (<font face='CourierNew'>caffeinate -disu</font>) &bull; Dynamic LaTeX ATS Resume Engine",
+            "<font color='#38BDF8'><b>Autonomous Architecture:</b></font> macOS <font face='CourierNew'>launchd</font> / Windows Task Scheduler &bull; Cross-Platform Keep-Awake (<font face='CourierNew'>power_utils.py</font>) &bull; Dynamic ATS Resume Engine",
             ParagraphStyle('BannerTags', fontName='Arial', fontSize=7.2, leading=10.5, textColor=colors.HexColor('#94A3B8'))
         )
     ]
@@ -528,7 +570,7 @@ def build_manual_pdf(manual_path="SYSTEM_MANUAL.md", output_pdf="SYSTEM_MANUAL.p
         Paragraph("&bull; <b>LinkedIn Outreach:</b> 12 invites/day (Safe 80/wk cap)", style_td),
         Paragraph("&bull; <b>Cold Email Cadence:</b> Every 5 mins via macOS daemon", style_td),
         Paragraph("&bull; <b>Multi-Portal Schedule:</b> 09:00 AM &amp; 03:00 PM IST daily", style_td),
-        Paragraph("&bull; <b>Power Control:</b> <font face='CourierNew'>caffeinate -disu</font> keep-awake", style_td),
+        Paragraph("&bull; <b>Power Control:</b> <font face='CourierNew'>caffeinate</font> / Windows keep-awake", style_td),
     ]
     spec_table = Table([[cand_col1, cand_col2]], colWidths=[261, 262])
     spec_table.setStyle(TableStyle([
@@ -687,9 +729,9 @@ def build_manual_pdf(manual_path="SYSTEM_MANUAL.md", output_pdf="SYSTEM_MANUAL.p
         Paragraph("<b>com.amrit.jobautomation.daily</b><br/><font color='#64748B'><i>(Twice-Daily Multi-Portal Cycle)</i></font>", td_sched_bold),
         Paragraph("<b>Twice Daily:</b><br/>09:00 AM &amp;<br/>03:00 PM IST", td_sched),
         Paragraph("<b>460 total applies / day</b><br/>(100 Naukri + 100 Instahyre + 50 Indeed + 50 Shine + 50 Jobgether + 50 Foundit + 40 Wellfound + 20 LinkedIn Easy Apply)<br/><b>+ 100 Recruiter Posts</b><br/><b>+ 12 Outreaches / day</b><br/>(80/wk Safe Cap)", td_sched),
-        Paragraph("Silent Background<br/>(<font face='CourierNew'>caffeinate -disu</font> + Headless Chrome)", td_sched),
+        Paragraph("Silent Background<br/>(Keep-Awake + Headless Chrome)", td_sched),
         Paragraph(
-            "1. Spawns <b>caffeinate -disu</b> keeping Mac and screen awake.<br/>"
+            "1. Engages keep-awake (<font face='CourierNew'>caffeinate -disu</font> on macOS, <font face='CourierNew'>SetThreadExecutionState</font> on Windows).<br/>"
             "2. Compiles freshly dated Master Resume PDF.<br/>"
             "3. Uploads resume &amp; toggles headline heartbeat on <b>Naukri</b>.<br/>"
             "4. Uploads fresh resume to <b>Instahyre</b> to boost recruiter freshness.<br/>"

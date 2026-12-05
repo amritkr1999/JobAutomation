@@ -24,7 +24,7 @@ High-impact **Forward Deployed Engineer (FDE) & Solutions Architect** with 3.5+ 
 ### PROFESSIONAL EXPERIENCE
 
 #### **Contract Full Stack Developer (Solutions Engineer)** — *Ishavx Technology*
-*April 2026 – Present | Bengaluru, India (Remote)*
+*Jun 2026 – Present | Bengaluru, India (Remote)*
 - **Client Solution Architecture & Platform Build:** Spearheaded technical delivery and architecture for VendorInfra (B2B construction procurement platform), partnering directly with enterprise clients and vendors to map complex bidding workflows into scalable Spring Boot services and normalized PostgreSQL models on AWS RDS.
 - **Custom Ingestion & Integration Pipelines:** Engineered automated Python ETL data pipelines (Pandas, AsyncIO) that parsed and structured unstructured procurement RFPs, vendor catalogs, and contract documentation, reducing manual verification time by 60%.
 - **Cloud Infrastructure & Reliability:** Provisioned and managed AWS infrastructure (EC2, RDS PostgreSQL, S3) with automated backup routines, containerized deployments via Docker, and real-time operational health telemetry using AWS CloudWatch.

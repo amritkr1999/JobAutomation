@@ -177,12 +177,12 @@ def generate_tailored_summary(master_data, role_title, key_reqs, jd_text="", pre
         host = cfg.get('ollama', {}).get('host', 'http://localhost:11434')
         model = cfg.get('ollama', {}).get('model', 'llama3.1:8b')
         prompt = f"""
-Candidate: Amrit Kumar, 3+ years experience as Full Stack / Java Backend Developer.
+Candidate: Amrit Kumar, 3.5+ years experience as Full Stack / Java Backend Developer.
 Target Role: {role_title}
 Key Requirements: {', '.join(key_reqs[:6])}
 
-Write a high-impact, professional 2-3 sentence resume summary aligning Amrit's Java 21, Spring Boot, React 19, FastAPI, PostgreSQL, and AWS achievements with these requirements.
-Keep under 50 words. Do NOT include company names or salary. Return ONLY the summary text.
+Write a high-impact, professional 2-3 sentence resume summary aligning Amrit's Java 21, Spring Boot 3, React 19, FastAPI, PostgreSQL, and AWS achievements with these requirements.
+Keep under 50 words. Do NOT include company names or salary. Say "improving query performance" or "reducing query latency", NEVER "reducing query speeds". Return ONLY the summary text.
 """
         resp = requests.post(
             f"{host.rstrip('/')}/api/generate",
@@ -201,16 +201,33 @@ Keep under 50 words. Do NOT include company names or salary. Return ONLY the sum
     return base
 
 
-def reorder_skills_for_target(master_skills, key_reqs):
+def reorder_skills_for_target(master_skills, key_reqs, role_title=""):
     """
-    Reorder and prioritize skill categories based on target job requirements,
+    Filter and prioritize skill categories relevant to the target role/JD,
     and reorder individual skills inside each category so key requirements appear first.
+    Prevents unrelated track categories (e.g. Power BI/Tableau/Scikit-Learn) from cluttering
+    software engineering resumes without supporting project/experience bullets.
     """
     reqs_str = " ".join(key_reqs).lower()
+    role_lower = (role_title or "").lower()
+    combined = f"{role_lower} {reqs_str}"
     reqs_set = {r.lower().strip() for r in key_reqs if r.strip()}
-    
+
+    specialized_tracks = {
+        "Data Analysis & BI": ["data analyst", "business intelligence", "bi analyst", "power bi", "tableau", "dax", "excel", "dimensional modeling"],
+        "Machine Learning & Data Science": ["data scientist", "machine learning", "scikit", "supervised", "unsupervised", "anomaly detection", "nlp", "pandas"],
+        "Solutions & Delivery Engineering": ["forward deployed", "fde", "solutions engineer", "solution engineer", "solutions architect", "client solutions", "rapid prototyping"],
+        "Technical Project & Agile Management": ["project manager", "tpm", "scrum master", "delivery manager", "program manager", "jira", "confluence", "sprint planning"],
+    }
+
     scored_cats = []
     for cat_name, skill_items in master_skills.items():
+        # Skip specialized non-SWE categories unless the target role or JD explicitly asks for them
+        if cat_name in specialized_tracks:
+            triggers = specialized_tracks[cat_name]
+            if not any(t in combined for t in triggers):
+                continue
+
         skills_text = " ".join(skill_items).lower() if isinstance(skill_items, list) else str(skill_items).lower()
         score = 0
         for req in key_reqs:
@@ -224,11 +241,11 @@ def reorder_skills_for_target(master_skills, key_reqs):
             score += 4
         if "ai" in reqs_str and "AI" in cat_name:
             score += 4
-        if any(k in reqs_str for k in ["data", "analyst", "bi", "tableau", "power bi", "analytics"]) and "Data Analysis" in cat_name:
+        if any(k in combined for k in ["data", "analyst", "bi", "tableau", "power bi", "analytics"]) and "Data Analysis" in cat_name:
             score += 7
-        if any(k in reqs_str for k in ["science", "scientist", "machine learning", "ml", "nlp"]) and "Machine Learning" in cat_name:
+        if any(k in combined for k in ["science", "scientist", "machine learning", "ml", "nlp"]) and "Machine Learning" in cat_name:
             score += 7
-        if any(k in reqs_str for k in ["sql", "database", "postgres", "mysql"]) and "Databases" in cat_name:
+        if any(k in combined for k in ["sql", "database", "postgres", "mysql"]) and "Databases" in cat_name:
             score += 5
 
         # Intra-category skill reordering: bring matching skills to the front
@@ -249,9 +266,9 @@ def reorder_skills_for_target(master_skills, key_reqs):
             sorted_items = skill_items
 
         scored_cats.append((score, cat_name, sorted_items))
-        
+
     scored_cats.sort(key=lambda x: x[0], reverse=True)
-    return {cat: items for _, cat, items in scored_cats}
+    return {cat: items for _, cat, items in scored_cats[:6]}
 
 
 def calculate_ats_match_score(resume_data, jd_text="", key_reqs=None):
@@ -471,7 +488,7 @@ def create_tailored_resume_data(
         
     # 5. Tailor Skills
     master_skills = master.get('core_skills', {})
-    tailored_skills = reorder_skills_for_target(master_skills, key_reqs)
+    tailored_skills = reorder_skills_for_target(master_skills, key_reqs, role_title=role_title)
     
     # 6. Tailor Experience
     tailored_exp = []

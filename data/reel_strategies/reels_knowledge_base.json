@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "last_updated": "2026-11-21 10:09:20",
-  "total_reels": 55,
+  "last_updated": "2026-12-05 10:06:55",
+  "total_reels": 66,
   "reels": {
     "reel_20261030_190936_a49a0a": {
       "id": "reel_20261030_190936_a49a0a",
@@ -2732,6 +2732,587 @@
       ],
       "created_at": "2026-11-21 10:09:20",
       "applied_at": "2026-11-21 10:09:20"
+    },
+    "reel_20261129_224151_7b9757": {
+      "id": "reel_20261129_224151_7b9757",
+      "source": "Naukri_JD_Company_231126005256.txt",
+      "is_url": false,
+      "title": "OpenText Bangalore Software Developer Job Opportunity",
+      "category": "JOB_SEARCH",
+      "summary": "Apply for OpenText Bangalore Software Developer role with 3-8 years of experience in Java, Unix, Databases, and RDBMS Concepts.",
+      "actionable_takeaways": [
+        "Check OpenText Bangalore office interview schedule (24th-25th Nov)",
+        "Confirm availability for F2F interview with recruiter (rvl@opentext.com)",
+        "Prepare job description and requirements for Software Developer role"
+      ],
+      "system_updates": {
+        "search_queries": [
+          "site:opentext.com software developer Bangalore",
+          "site:opentext.com Java developer Bangalore"
+        ],
+        "feature_ideas": [
+          {
+            "title": "Interview Scheduling Automation",
+            "description": "Automate the process of checking interview schedules and confirming availability for F2F interviews",
+            "potential_impact": "HIGH",
+            "target_module": "linkedin"
+          },
+          {
+            "title": "Job Description Parser",
+            "description": "Extract and parse job requirements from company websites to improve job matching and application success rates",
+            "potential_impact": "MEDIUM",
+            "target_module": "resume_editor"
+          }
+        ]
+      },
+      "transcript": "Company: \nRole: OpenText is hirning Software Developers - Bangalore\nRecruiter Email: rvl@opentext.com\n\nJob Description:\nHello,\n\n\n\n\nHope you are doinig well!!\n\n\n\n\nWe are doing in person (F2F) interview in OpenText Bangalore office on 24th and 25th Nov. Please confirm only if you are available for F2F interview, with below details to rvl@opentext.com:\n\nCurrent CTC:\n\nExpected CTC:\n\nNotice:\n\n\n\n\nPlease find the job description below:\n\n3 to 8 years of software development experience in Java\nGood knowledge on Java, Unix, Databases and RDBMS Concepts\nGood knowledge on Database migration and performance optimization\nStrong knowledge of Data Structures, Object-oriented programming\nStrong in debugging, troubleshooting, and problem-solving skills.\nGood knowledge in container technologies like Docker and Kubernetes.\nHands on experience on working with different cloud platforms.\nDemonstrate strong written and oral communication skills.\nKnowledge of Agile Development Process, CI/CD\nPositive attitude and a team player\nEnthusiastic mindset towards the domain and technology and willingness to learn and improve.\nAbility to work independently and driving work assignments to closure.",
+      "on_screen_text": "",
+      "caption": "",
+      "multimodal_context": "=== SPOKEN AUDIO TRANSCRIPT ===\nCompany: \nRole: OpenText is hirning Software Developers - Bangalore\nRecruiter Email: rvl@opentext.com\n\nJob Description:\nHello,\n\n\n\n\nHope you are doinig well!!\n\n\n\n\nWe are doing in person (F2F) interview in OpenText Bangalore office on 24th and 25th Nov. Please confirm only if you are available for F2F interview, with below details to rvl@opentext.com:\n\nCurrent CTC:\n\nExpected CTC:\n\nNotice:\n\n\n\n\nPlease find the job description below:\n\n3 to 8 years of software development experience in Java\nGood knowledge on Java, Unix, Databases and RDBMS Concepts\nGood knowledge on Database migration and performance optimization\nStrong knowledge of Data Structures, Object-oriented programming\nStrong in debugging, troubleshooting, and problem-solving skills.\nGood knowledge in container technologies like Docker and Kubernetes.\nHands on experience on working with different cloud platforms.\nDemonstrate strong written and oral communication skills.\nKnowledge of Agile Development Process, CI/CD\nPositive attitude and a team player\nEnthusiastic mindset towards the domain and technology and willingness to learn and improve.\nAbility to work independently and driving work assignments to closure.",
+      "has_visual_text": false,
+      "status": "ACTIVE",
+      "applied_components": [
+        "keyword_tracker.py & linkedin_agent.py (+0 queries)",
+        "system_ideas_backlog.json (+2 feature ideas)"
+      ],
+      "created_at": "2026-11-29 23:38:03",
+      "applied_at": "2026-11-29 23:38:03"
+    },
+    "reel_20261129_233803_e3d5d1": {
+      "id": "reel_20261129_233803_e3d5d1",
+      "source": "Naukri_JD_Company_251126011418.txt",
+      "is_url": false,
+      "title": "ATS Hacks for Fullstack Developer Roles",
+      "category": "RESUME_ATS",
+      "summary": "Tailor your resume to pass ATS filters for Fullstack Developer roles, highlighting Java, Spring Boot, Microservices, and React.js skills.",
+      "actionable_takeaways": [
+        "Use keywords like Java, Spring Boot, Microservices, and React.js in your resume to pass ATS filters.",
+        "Highlight relevant experience in Java and React.js to increase chances of getting noticed.",
+        "Include must-have skills like REST APIs, SQL, and Git in your resume."
+      ],
+      "system_updates": {
+        "resume_power_verbs": [
+          "Developed",
+          "Designed",
+          "Implemented"
+        ],
+        "resume_bullet_formula": "e.g. Developed [X] as measured by [Y] by implementing [Z]",
+        "resume_ats_rules": [
+          "Use keywords in the exact order as listed in the job description.",
+          "Include relevant experience in Java and React.js in a separate section."
+        ]
+      },
+      "transcript": "Company: \nRole: Fullstack Developer | Java, React.js\nRecruiter Email: bhavna.singh@hcltech.com\n\nJob Description:\nMust-Have Skills\n\nJava, Spring Boot, Microservices, React.js, JavaScript, REST APIs, SQL, Git.\n\n\n\n\nInterested candidates can share their updated CV to bhavna.singh@hcltech.com along with the following details\n\nTotal Experience:\nRelevant Experience in Java & React.js:\nCurrent CTC:\nExpected CTC:\nNotice Period:\nCurrent Location:\nPreferred Location:",
+      "on_screen_text": "",
+      "caption": "",
+      "multimodal_context": "=== SPOKEN AUDIO TRANSCRIPT ===\nCompany: \nRole: Fullstack Developer | Java, React.js\nRecruiter Email: bhavna.singh@hcltech.com\n\nJob Description:\nMust-Have Skills\n\nJava, Spring Boot, Microservices, React.js, JavaScript, REST APIs, SQL, Git.\n\n\n\n\nInterested candidates can share their updated CV to bhavna.singh@hcltech.com along with the following details\n\nTotal Experience:\nRelevant Experience in Java & React.js:\nCurrent CTC:\nExpected CTC:\nNotice Period:\nCurrent Location:\nPreferred Location:",
+      "has_visual_text": false,
+      "status": "ACTIVE",
+      "applied_components": [
+        "resume_editor.py & optimizer.py (ATS tailoring rules)"
+      ],
+      "created_at": "2026-11-30 00:34:08",
+      "applied_at": "2026-11-30 00:34:08"
+    },
+    "reel_20261130_174556_cbb89f": {
+      "id": "reel_20261130_174556_cbb89f",
+      "source": "Naukri_JD_Company_231126007314.txt",
+      "is_url": false,
+      "title": "ATS Hacks for Data Engineer Role",
+      "category": "RESUME_ATS",
+      "summary": "Extract key skills and responsibilities from job description to optimize resume for ATS",
+      "actionable_takeaways": [
+        "Extract key skills: AWS Glue, PySpark, PostgreSQL, AWS Cloud services",
+        "Highlight relevant experience: 5+ years of experience in data engineering",
+        "Emphasize key responsibilities: ETL/ELT pipelines, data ingestion, data transformation, data quality checks"
+      ],
+      "system_updates": {
+        "resume_power_verbs": [
+          "Design",
+          "Develop",
+          "Maintain",
+          "Build",
+          "Optimize",
+          "Implement",
+          "Integrate"
+        ],
+        "resume_bullet_formula": "e.g. Designed and developed scalable ETL/ELT pipelines using AWS Glue and PySpark",
+        "resume_ats_rules": [
+          "Use keywords from job description in resume",
+          "Format resume with clear headings and bullet points"
+        ],
+        "search_queries": [
+          "site:coforge.com data engineer",
+          "site:coforge.com AWS Glue PySpark"
+        ],
+        "feature_ideas": [
+          {
+            "title": "ATS Keyword Extractor",
+            "description": "Automatically extract key skills and responsibilities from job description to optimize resume",
+            "potential_impact": "HIGH",
+            "target_module": "resume_editor"
+          },
+          {
+            "title": "Resume Keyword Suggester",
+            "description": "Suggest relevant keywords based on job description to improve resume visibility",
+            "potential_impact": "MEDIUM",
+            "target_module": "resume_editor"
+          }
+        ]
+      },
+      "transcript": "Company: \nRole: Software Developer\nRecruiter Email: khandavilli.P@coforge.com\n\nJob Description:\nGreetings from Coforge!!!\n\n\n\n\nWe are looking for Data Engineer with below skills\n\n\n\n\nJob Title: Data Engineer - AWS Glue & PySpark\nLocation: Hyderabad\nExperience: 5+ Years\nNotice Period: Immediate to 30 Days\n\n\n\n\nJob Description\n\n\n\n\nWe are looking for an experienced Data Engineer with strong expertise in AWS Glue, PySpark, PostgreSQL, and AWS Cloud services to design, develop, and maintain scalable data pipelines and data processing solutions.\n\nKey Responsibilities\n\n\n\nDesign, develop, and maintain scalable ETL/ELT pipelines using AWS Glue and PySpark.\nBuild and optimize data ingestion frameworks for structured and semi-structured data.\nDevelop data transformation and processing workflows in AWS cloud environments.\nWork extensively with PostgreSQL databases for data modeling, querying, and performance tuning.\nImplement data quality checks, monitoring, and validation frameworks.\nIntegrate data from multiple sources including databases, APIs, and cloud storage.\nCollaborate with business stakeholders, data analysts, and engineering teams to understand data requirements.\n\n\n\nInterested candidates can send their resume to khandavilli.P@coforge.com\n\n\n\n\nTotal exp:\nCurrent Organisation:\nCurrent CTC:\nExpected CTC:\nNotice period:\n\nRegards\n\nPriyanka Khandavalli\nTalent acquisition @ Coforge",
+      "on_screen_text": "",
+      "caption": "",
+      "multimodal_context": "=== SPOKEN AUDIO TRANSCRIPT ===\nCompany: \nRole: Software Developer\nRecruiter Email: khandavilli.P@coforge.com\n\nJob Description:\nGreetings from Coforge!!!\n\n\n\n\nWe are looking for Data Engineer with below skills\n\n\n\n\nJob Title: Data Engineer - AWS Glue & PySpark\nLocation: Hyderabad\nExperience: 5+ Years\nNotice Period: Immediate to 30 Days\n\n\n\n\nJob Description\n\n\n\n\nWe are looking for an experienced Data Engineer with strong expertise in AWS Glue, PySpark, PostgreSQL, and AWS Cloud services to design, develop, and maintain scalable data pipelines and data processing solutions.\n\nKey Responsibilities\n\n\n\nDesign, develop, and maintain scalable ETL/ELT pipelines using AWS Glue and PySpark.\nBuild and optimize data ingestion frameworks for structured and semi-structured data.\nDevelop data transformation and processing workflows in AWS cloud environments.\nWork extensively with PostgreSQL databases for data modeling, querying, and performance tuning.\nImplement data quality checks, monitoring, and validation frameworks.\nIntegrate data from multiple sources including databases, APIs, and cloud storage.\nCollaborate with business stakeholders, data analysts, and engineering teams to understand data requirements.\n\n\n\nInterested candidates can send their resume to khandavilli.P@coforge.com\n\n\n\n\nTotal exp:\nCurrent Organisation:\nCurrent CTC:\nExpected CTC:\nNotice period:\n\nRegards\n\nPriyanka Khandavalli\nTalent acquisition @ Coforge",
+      "has_visual_text": false,
+      "status": "ACTIVE",
+      "applied_components": [
+        "resume_editor.py & optimizer.py (ATS tailoring rules)",
+        "keyword_tracker.py & linkedin_agent.py (+0 queries)",
+        "system_ideas_backlog.json (+2 feature ideas)"
+      ],
+      "created_at": "2026-11-30 17:46:13",
+      "applied_at": "2026-11-30 17:46:13"
+    },
+    "reel_20261201_154236_481225": {
+      "id": "reel_20261201_154236_481225",
+      "source": "Naukri_JD_Company_301126032835.txt",
+      "is_url": false,
+      "title": "ATS Resume Hacks for Python Software Developer Role",
+      "category": "RESUME_ATS",
+      "summary": "Use ATS-friendly keywords and formatting to increase chances of resume passing through applicant tracking systems.",
+      "actionable_takeaways": [
+        "Use relevant keywords like 'Python', 'Django', 'Flask', 'FastAPI', 'Pandas', 'NumPy', 'PostgreSQL', 'MongoDB', 'Git' in resume.",
+        "Highlight proficiency in data structures, object-oriented programming, and debugging.",
+        "Emphasize experience with relational or non-relational databases and version control."
+      ],
+      "system_updates": {
+        "resume_power_verbs": [
+          "Developed",
+          "Designed",
+          "Implemented",
+          "Managed",
+          "Improved"
+        ],
+        "resume_bullet_formula": "e.g. Developed [X] using [Y] and [Z] to achieve [result].",
+        "resume_ats_rules": [
+          "Use keywords in context, not just as a list.",
+          "Use action verbs like 'Developed', 'Designed', 'Implemented'.",
+          "Use specific numbers and metrics to quantify achievements."
+        ]
+      },
+      "transcript": "Company: \nRole: Python Software Developer\nRecruiter Email: Bhumi.dixit@cloverinfotech.com\n\nJob Description:\nStrong proficiency in Python, including data structures, object-oriented programming, and debugging.\nExperience with relevant frameworks or libraries such as Django, Flask, or FastAPI (or Pandas and NumPy for data-focused roles).\nFamiliarity with relational or non-relational databases (e.g., PostgreSQL, MongoDB) and version control (Git).\nSolid problem-solving skills and clear communication in a team setting.\nBachelors degree in Computer Science, Engineering, or a related field (or equivalent practical experience).\n\nKindly fill in the information:\n\nFull Name:\nContact Number:\nEmail ID:\nTotal Experience:\nRelevant Experience:\nCurrent Company:\nCurrent CTC:\nExpected CTC:\nNotice Period:\nCurrent Location:\nPreferred Location:\nPrimary Skills:\n\nLooking forward to connecting with you!\n\n\n\n\nBhumi.dixit@cloverinfotech.com\n\n8657921887",
+      "on_screen_text": "",
+      "caption": "",
+      "multimodal_context": "=== SPOKEN AUDIO TRANSCRIPT ===\nCompany: \nRole: Python Software Developer\nRecruiter Email: Bhumi.dixit@cloverinfotech.com\n\nJob Description:\nStrong proficiency in Python, including data structures, object-oriented programming, and debugging.\nExperience with relevant frameworks or libraries such as Django, Flask, or FastAPI (or Pandas and NumPy for data-focused roles).\nFamiliarity with relational or non-relational databases (e.g., PostgreSQL, MongoDB) and version control (Git).\nSolid problem-solving skills and clear communication in a team setting.\nBachelors degree in Computer Science, Engineering, or a related field (or equivalent practical experience).\n\nKindly fill in the information:\n\nFull Name:\nContact Number:\nEmail ID:\nTotal Experience:\nRelevant Experience:\nCurrent Company:\nCurrent CTC:\nExpected CTC:\nNotice Period:\nCurrent Location:\nPreferred Location:\nPrimary Skills:\n\nLooking forward to connecting with you!\n\n\n\n\nBhumi.dixit@cloverinfotech.com\n\n8657921887",
+      "has_visual_text": false,
+      "status": "ACTIVE",
+      "applied_components": [
+        "resume_editor.py & optimizer.py (ATS tailoring rules)"
+      ],
+      "created_at": "2026-12-01 15:42:49",
+      "applied_at": "2026-12-01 15:42:49"
+    },
+    "reel_20261202_101800_a9181e": {
+      "id": "reel_20261202_101800_a9181e",
+      "source": "Naukri_JD_Company_011226030644.txt",
+      "is_url": false,
+      "title": "ATS Hacks for Java Backed Product Software Engineer Role",
+      "category": "RESUME_ATS",
+      "summary": "Use ATS-friendly keywords and formatting to increase chances of passing through applicant tracking systems for Java Backed Product Software Engineer roles.",
+      "actionable_takeaways": [
+        "Use keywords like 'Java', 'Spring Boot', 'Microservices', 'REST APIs', and 'SQL Server' in resume and cover letter.",
+        "Format resume with clear section headings and bullet points to improve ATS readability.",
+        "Include relevant technical skills like 'JUnit', 'Mockito', 'Git', and 'CI/CD practices' in resume."
+      ],
+      "system_updates": {
+        "cold_email_subjects": [
+          "Subject: Application for Product Software Engineer Role at {company_name}"
+        ],
+        "cold_email_hooks": [
+          "Hi {sender_name}, I came across the Product Software Engineer role at {company_name} and was impressed by the company's focus on {tech_stack}."
+        ],
+        "cold_email_cta": [
+          "I'd love to discuss my qualifications further and learn more about the role. Please let me know if we can schedule a call."
+        ],
+        "resume_power_verbs": [
+          "Developed",
+          "Enhanced",
+          "Improved",
+          "Optimized"
+        ],
+        "resume_bullet_formula": "e.g. Developed high-quality software solutions using Java and Spring Boot, resulting in {X} improvement in {Y} metrics.",
+        "resume_ats_rules": [
+          "Use a clear and concise format with bullet points and section headings.",
+          "Include relevant technical skills and experience in the resume."
+        ],
+        "search_queries": [
+          "site:wolterskluwer.com 'Product Software Engineer' Java 'Spring Boot'"
+        ],
+        "screening_qa": [
+          {
+            "question": "What experience do you have with AI-assisted development tools?",
+            "suggested_answer": "I have experience using GitHub Copilot and have successfully integrated it into my development workflow to improve productivity and quality."
+          }
+        ],
+        "feature_ideas": [
+          {
+            "title": "AI-Assisted Resume Review",
+            "description": "Integrate AI-powered resume review to suggest relevant keywords and formatting to improve ATS readability.",
+            "potential_impact": "HIGH",
+            "target_module": "resume_editor"
+          }
+        ]
+      },
+      "transcript": "Company: \nRole: Product Software Engineer- Java Backed - F2F Interview -3rd Dec\nRecruiter Email: puja.gaur@wolterskluwer.com\n\nJob Description:\nHi,\n\n\n\n\nGreetings from Wolters Kluwer!!\n\n\n\n\nWe are looking for a Product Software Engineer (Full Stack Developer) with 3+ years of experience in building enterprise applications using Java, Spring Boot, Microservices, REST APIs, and SQL Server.\n\n\n\n\nIn this role, you will deliver scalable, secure, and reliable software solutions across the application lifecycle. You will contribute to feature development, automation, performance optimization, and continuous improvement while leveraging modern AI-assisted engineering tools to enhance productivity and software quality.\n\n\n\n\nInterview date - 3rd December 2026 (confirmed)\n\nInterview Type - Face to Face\n\nlocation- Chennai office\n\n\n\n\nPlease confirm if you are available for face to face interview- Yes or No.\n\nAlso share your following details:\n\nTotal Experience :\n\nCurrent CTC:\n\nExpected CTC:\n\nNotice period:\n\n\n\n\n\nKey Responsibilities\n\nBuild and enhance Java/Spring applications, microservices, and REST APIs.\nDeliver high-quality, maintainable, and secure software solutions.\nWork with SQL Server databases, including query optimization and performance improvements.\nDevelop and maintain automated tests to ensure application reliability and quality.\nIdentify, troubleshoot, and resolve application issues across development and production environments.\nParticipate in code reviews, technical discussions, and Agile ceremonies.\nUtilize AI-assisted development tools and validate AI-generated outputs for quality, security, and maintainability.\nContribute to automation, engineering best practices, and continuous improvement initiatives.\n\n\n\nRequired Skills\n\n3+ years of software engineering experience.\nJava, Spring Framework, and Spring Boot.\nMicroservices and REST API development.\nSQL Server or other relational databases.\nJUnit and Mockito.\nGit and CI/CD practices.\nExperience using AI-assisted development tools (GitHub Copilot, ChatGPT, Cursor, or similar).\nStrong analytical and problem-solving skills.\nExperience working in Agile/Scrum teams.\n\n\n\nNice-to-Have Skills\n\nPlaywright, Selenium, or Tosca.\nqTest or similar test management tools.\nGenerative AI and AI-driven engineering workflows.\nAzure, AWS, or GCP.\nDocker and Kubernetes.\n\nExperience: 3+ Years\nRole: Product Software Engineer (Full Stack Developer)\n\n\nIdeal Candidate: A hands-on engineer with strong Java development skills, a quality-first mindset, experience with test automation, and the ability to effectively leverage AI tools throughout the software development lifecycle.\n\n\n\n\nThanks & Regards,\n\nPuja Gaur\n\npuja.gaur@wolterskluwer.com",
+      "on_screen_text": "",
+      "caption": "",
+      "multimodal_context": "=== SPOKEN AUDIO TRANSCRIPT ===\nCompany: \nRole: Product Software Engineer- Java Backed - F2F Interview -3rd Dec\nRecruiter Email: puja.gaur@wolterskluwer.com\n\nJob Description:\nHi,\n\n\n\n\nGreetings from Wolters Kluwer!!\n\n\n\n\nWe are looking for a Product Software Engineer (Full Stack Developer) with 3+ years of experience in building enterprise applications using Java, Spring Boot, Microservices, REST APIs, and SQL Server.\n\n\n\n\nIn this role, you will deliver scalable, secure, and reliable software solutions across the application lifecycle. You will contribute to feature development, automation, performance optimization, and continuous improvement while leveraging modern AI-assisted engineering tools to enhance productivity and software quality.\n\n\n\n\nInterview date - 3rd December 2026 (confirmed)\n\nInterview Type - Face to Face\n\nlocation- Chennai office\n\n\n\n\nPlease confirm if you are available for face to face interview- Yes or No.\n\nAlso share your following details:\n\nTotal Experience :\n\nCurrent CTC:\n\nExpected CTC:\n\nNotice period:\n\n\n\n\n\nKey Responsibilities\n\nBuild and enhance Java/Spring applications, microservices, and REST APIs.\nDeliver high-quality, maintainable, and secure software solutions.\nWork with SQL Server databases, including query optimization and performance improvements.\nDevelop and maintain automated tests to ensure application reliability and quality.\nIdentify, troubleshoot, and resolve application issues across development and production environments.\nParticipate in code reviews, technical discussions, and Agile ceremonies.\nUtilize AI-assisted development tools and validate AI-generated outputs for quality, security, and maintainability.\nContribute to automation, engineering best practices, and continuous improvement initiatives.\n\n\n\nRequired Skills\n\n3+ years of software engineering experience.\nJava, Spring Framework, and Spring Boot.\nMicroservices and REST API development.\nSQL Server or other relational databases.\nJUnit and Mockito.\nGit and CI/CD practices.\nExperience using AI-assisted development tools (GitHub Copilot, ChatGPT, Cursor, or similar).\nStrong analytical and problem-solving skills.\nExperience working in Agile/Scrum teams.\n\n\n\nNice-to-Have Skills\n\nPlaywright, Selenium, or Tosca.\nqTest or similar test management tools.\nGenerative AI and AI-driven engineering workflows.\nAzure, AWS, or GCP.\nDocker and Kubernetes.\n\nExperience: 3+ Years\nRole: Product Software Engineer (Full Stack Developer)\n\n\nIdeal Candidate: A hands-on engineer with strong Java development skills, a quality-first mindset, experience with test automation, and the ability to effectively leverage AI tools throughout the software development lifecycle.\n\n\n\n\nThanks & Regards,\n\nPuja Gaur\n\npuja.gaur@wolterskluwer.com",
+      "has_visual_text": false,
+      "status": "ACTIVE",
+      "applied_components": [
+        "cold_email_agent.py (+1 subjects, +1 hooks, +1 CTAs)",
+        "resume_editor.py & optimizer.py (ATS tailoring rules)",
+        "keyword_tracker.py & linkedin_agent.py (+0 queries)",
+        "qa_memory.py (+1 expert Q&A answers)",
+        "system_ideas_backlog.json (+1 feature ideas)"
+      ],
+      "created_at": "2026-12-02 10:18:21",
+      "applied_at": "2026-12-02 10:18:21"
+    },
+    "reel_20261202_101821_f8c059": {
+      "id": "reel_20261202_101821_f8c059",
+      "source": "Naukri_JD_Company_060726026580.txt",
+      "is_url": false,
+      "title": "Senior Java Developer Job Alert: Bangalore | 5+ Years",
+      "category": "JOB_SEARCH",
+      "summary": "Apply for Senior Java Developer role in Bangalore with 5+ years of experience, with a focus on Java 8, 11, 17 & 21, Spring Boot, Microservices, and Apache Kafka.",
+      "actionable_takeaways": [
+        "Use specific keywords from the job description in your resume and cover letter",
+        "Include relevant technical skills and experience in your resume and cover letter",
+        "Make sure to mention current CTC, expected CTC, notice period, and other required details in the email"
+      ],
+      "system_updates": {
+        "cold_email_subjects": [
+          "Application – Senior Java Developer | {Full Name} | {Total Experience} | {Current Location}"
+        ],
+        "cold_email_hooks": [
+          "I came across your job posting for a Senior Java Developer in Bangalore and I'm excited to apply with my {Total Experience} years of experience in Java and Spring Boot."
+        ],
+        "cold_email_cta": [
+          "Please find my updated resume attached, and I'd be happy to discuss my qualifications further."
+        ],
+        "resume_power_verbs": [
+          "Designed",
+          "Developed",
+          "Maintained",
+          "Built",
+          "Optimized"
+        ],
+        "resume_bullet_formula": "e.g. Developed scalable Microservices-based applications using Java and Spring Boot.",
+        "resume_ats_rules": [
+          "Use specific keywords from the job description in your resume",
+          "Include relevant technical skills and experience in your resume"
+        ],
+        "search_queries": [
+          "site:infogrowth.in Senior Java Developer Bangalore"
+        ],
+        "screening_qa": [
+          {
+            "question": "What is your experience with Apache Kafka?",
+            "suggested_answer": "I have {Number of Years} years of experience with Apache Kafka, and I'm confident in my ability to develop real-time and event-driven applications."
+          }
+        ],
+        "feature_ideas": [
+          {
+            "title": "Automated Resume Screening",
+            "description": "Develop a feature that screens resumes based on the job description and required skills, and automatically rejects applications that don't meet the criteria.",
+            "potential_impact": "HIGH",
+            "target_module": "resume_editor"
+          }
+        ]
+      },
+      "transcript": "Company: \nRole: Senior Java Developer | Bangalore | 5+ Years\nRecruiter Email: java@infogrowth.in\n\nJob Description:\nSenior Java Developer | Bangalore | 5+ Years\n\nWe are hiring experienced Senior Java Developers for an urgent opportunity in Bangalore.\n\nLocation: Bangalore\nExperience: 5+ Years\nCTC: Up to 18 LPA\nWork Mode: 5 Days Work from Office\nInterview Mode: Virtual\nNotice Period: Immediate Joiners / Candidates Currently Serving Notice Period\n\nMandatory Technical Skills\n\nJava 8, 11, 17 & 21\nSpring Boot\nMicroservices\nApache Kafka\nData Structures & Algorithms\nREST APIs\nSQL\nDistributed Systems\nGit\nCI/CD\n\nMandatory Eligibility Criteria\n\nMinimum 5+ years of relevant Java development experience.\nCandidate must be currently serving notice period and available to join immediately or at the earliest.\nBench candidates will not be considered.\nCandidate must be a permanent employee on the direct payroll of the current organization.\nContract employees and candidates working on third-party payroll are not eligible.\nProduct-Based Company experience is mandatory.\nBFSI domain experience is mandatory.\nStrong hands-on experience in Java, Spring Boot, Microservices, Kafka, and DSA is mandatory.\nStable career history is required.\nPF employment records should be verifiable.\nExcellent communication skills are mandatory.\nUpdated LinkedIn profile is mandatory.\nCandidate must be comfortable working from the Bangalore office 5 days a week.\n\nKey Responsibilities\n\nDesign, develop, and maintain enterprise-grade applications using Java and Spring Boot.\nBuild scalable Microservices-based applications.\nDevelop real-time and event-driven applications using Apache Kafka.\nDesign and develop secure and scalable REST APIs.\nWork with large-scale data processing systems.\nOptimize application performance, scalability, and reliability.\nParticipate in code reviews, technical discussions, and architectural decisions.\nTroubleshoot and resolve production issues.\nCollaborate with Product, QA, DevOps, and Data Engineering teams throughout the SDLC.\n\nInterview Process\n\nRound 1: Online Assessment 1 Hour\nRound 2: Technical Interview 1 Hour\nRound 3: Managerial Interview – 1 Hour\n\nHow to Apply\n\nInterested candidates who meet all the mandatory requirements should email their updated resume to:\n\njava@infogrowth.in\n\n\n\n\nEmail Subject:\n\nApplication – Senior Java Developer | Full Name | Total Experience | Current Location\n\nAlong with your resume, please include the following details in the email:\n\nCurrent CTC:\nExpected CTC:\nNotice Period:\nOfficial Last Working Day (if currently serving notice):\nCurrent Location:\nEmployment Type – Permanent or Contract:\nCurrent Payroll Company:\nProduct-Based Company Experience – Yes/No (mention company name):\nBFSI Domain Experience – Yes/No (mention project/domain):\nApache Kafka Experience – Number of Years:\nLinkedIn Profile URL:\n\n\n\n\nNote: Applications without the above mandatory details may not be considered. Please apply only if you meet the mandatory technical skills, employment criteria, Product-Based Company experience, BFSI experience, and joining requirements.\n\n\n\n\nFollow me on Linkedin for quick response\nhttps://www.linkedin.com/in/atiya-khatoon-72b512248/\n\nHR Manager | Atiya",
+      "on_screen_text": "",
+      "caption": "",
+      "multimodal_context": "=== SPOKEN AUDIO TRANSCRIPT ===\nCompany: \nRole: Senior Java Developer | Bangalore | 5+ Years\nRecruiter Email: java@infogrowth.in\n\nJob Description:\nSenior Java Developer | Bangalore | 5+ Years\n\nWe are hiring experienced Senior Java Developers for an urgent opportunity in Bangalore.\n\nLocation: Bangalore\nExperience: 5+ Years\nCTC: Up to 18 LPA\nWork Mode: 5 Days Work from Office\nInterview Mode: Virtual\nNotice Period: Immediate Joiners / Candidates Currently Serving Notice Period\n\nMandatory Technical Skills\n\nJava 8, 11, 17 & 21\nSpring Boot\nMicroservices\nApache Kafka\nData Structures & Algorithms\nREST APIs\nSQL\nDistributed Systems\nGit\nCI/CD\n\nMandatory Eligibility Criteria\n\nMinimum 5+ years of relevant Java development experience.\nCandidate must be currently serving notice period and available to join immediately or at the earliest.\nBench candidates will not be considered.\nCandidate must be a permanent employee on the direct payroll of the current organization.\nContract employees and candidates working on third-party payroll are not eligible.\nProduct-Based Company experience is mandatory.\nBFSI domain experience is mandatory.\nStrong hands-on experience in Java, Spring Boot, Microservices, Kafka, and DSA is mandatory.\nStable career history is required.\nPF employment records should be verifiable.\nExcellent communication skills are mandatory.\nUpdated LinkedIn profile is mandatory.\nCandidate must be comfortable working from the Bangalore office 5 days a week.\n\nKey Responsibilities\n\nDesign, develop, and maintain enterprise-grade applications using Java and Spring Boot.\nBuild scalable Microservices-based applications.\nDevelop real-time and event-driven applications using Apache Kafka.\nDesign and develop secure and scalable REST APIs.\nWork with large-scale data processing systems.\nOptimize application performance, scalability, and reliability.\nParticipate in code reviews, technical discussions, and architectural decisions.\nTroubleshoot and resolve production issues.\nCollaborate with Product, QA, DevOps, and Data Engineering teams throughout the SDLC.\n\nInterview Process\n\nRound 1: Online Assessment 1 Hour\nRound 2: Technical Interview 1 Hour\nRound 3: Managerial Interview – 1 Hour\n\nHow to Apply\n\nInterested candidates who meet all the mandatory requirements should email their updated resume to:\n\njava@infogrowth.in\n\n\n\n\nEmail Subject:\n\nApplication – Senior Java Developer | Full Name | Total Experience | Current Location\n\nAlong with your resume, please include the following details in the email:\n\nCurrent CTC:\nExpected CTC:\nNotice Period:\nOfficial Last Working Day (if currently serving notice):\nCurrent Location:\nEmployment Type – Permanent or Contract:\nCurrent Payroll Company:\nProduct-Based Company Experience – Yes/No (mention company name):\nBFSI Domain Experience – Yes/No (mention project/domain):\nApache Kafka Experience – Number of Years:\nLinkedIn Profile URL:\n\n\n\n\nNote: Applications without the above mandatory details may not be considered. Please apply only if you meet the mandatory technical skills, employment criteria, Product-Based Company experience, BFSI experience, and joining requirements.\n\n\n\n\nFollow me on Linkedin for quick response\nhttps://www.linkedin.com/in/atiya-khatoon-72b512248/\n\nHR Manager | Atiya",
+      "has_visual_text": false,
+      "status": "ACTIVE",
+      "applied_components": [
+        "cold_email_agent.py (+1 subjects, +1 hooks, +1 CTAs)",
+        "resume_editor.py & optimizer.py (ATS tailoring rules)",
+        "keyword_tracker.py & linkedin_agent.py (+0 queries)",
+        "qa_memory.py (+1 expert Q&A answers)",
+        "system_ideas_backlog.json (+1 feature ideas)"
+      ],
+      "created_at": "2026-12-02 10:18:42",
+      "applied_at": "2026-12-02 10:18:42"
+    },
+    "reel_20261202_101944_4c6f8c": {
+      "id": "reel_20261202_101944_4c6f8c",
+      "source": "Naukri_JD_Infogrowth_170526000091.txt",
+      "is_url": false,
+      "title": "Java Full Stack Developer Job Opening at InfoGrowth",
+      "category": "JOB_SEARCH",
+      "summary": "InfoGrowth is hiring Java Full Stack Developers for a leading Banking / Financial Services client in Mumbai (Airoli).",
+      "actionable_takeaways": [
+        "Search for Java Full Stack Developer job openings on LinkedIn and Google using boolean search queries like site:infogrowth.in hiring",
+        "Tailor resume to match required skills, including Java 8+, Spring Boot, Angular, Oracle, MySQL, and Microservices Architecture",
+        "Prepare to answer common screening questions, such as 'What is your experience with Java 8?' or 'Can you explain Microservices Architecture?'"
+      ],
+      "system_updates": {
+        "search_queries": [
+          "site:infogrowth.in hiring",
+          "Java Full Stack Developer job openings in Mumbai (Airoli)"
+        ],
+        "resume_power_verbs": [
+          "Developed",
+          "Maintained",
+          "Improved",
+          "Enhanced"
+        ],
+        "resume_bullet_formula": "e.g. Developed scalable APIs and backend services as measured by [X] by doing [Y]",
+        "screening_qa": [
+          {
+            "question": "What is your experience with Java 8?",
+            "suggested_answer": "I have [X] years of experience with Java 8 and have developed [Y] projects using it."
+          },
+          {
+            "question": "Can you explain Microservices Architecture?",
+            "suggested_answer": "Microservices Architecture is a design pattern that structures an application as a collection of small, independent services. Each service is responsible for a specific business capability and communicates with other services using APIs."
+          }
+        ],
+        "feature_ideas": [
+          {
+            "title": "Automated Resume Screening",
+            "description": "Develop a feature that screens resumes based on required skills and experience, and flags relevant candidates for the recruiter's attention.",
+            "potential_impact": "HIGH",
+            "target_module": "resume_editor"
+          },
+          {
+            "title": "Job Matching Algorithm",
+            "description": "Create an algorithm that matches job openings with candidate profiles based on skills, experience, and location.",
+            "potential_impact": "MEDIUM",
+            "target_module": "job_matching"
+          }
+        ]
+      },
+      "transcript": "Company: Infogrowth\nRole: Fullstack Developer\nRecruiter Email: Talent@infogrowth.in\n\nJob Description:\nHello Candidate,\n\n\n\n\nHiring: Java Full Stack Developers (Junior & Senior) | Banking Client | Mumbai (Airoli)\n\nInfoGrowth is hiring Java Full Stack Developers for a leading Banking / Financial Services client.\n\nLocation: Mumbai (Airoli)\nDomain: Banking / Financial Services\nImmediate Joiners Preferred\n\nJunior Full Stack Developer\n\nExperience: 3-5 Years\nBudget: 5-8 LPA\nPositions: Multiple\n\nSenior Full Stack Developer\n\nExperience: 6-10 Years\nBudget: 12-15 LPA\nPositions: Multiple\n\nRequired Skills:\n\nJava 8+\n• Spring Boot & REST API Development\n• Angular\n• Oracle 12c / 19c\n• MySQL & NoSQL Databases\n• PL/SQL\n• .NET MVC / .NET Core Knowledge\n• Linux & Windows Environment\n• Microservices Architecture\n• SDLC & Agile Methodology\n• Debugging & Production Support\n• Analytical & Troubleshooting Skills\n• Banking / Financial Domain Experience\n• UPI / CBDC / IMPS Exposure Preferred\n\nKey Responsibilities:\n\nDevelop and maintain enterprise banking applications\n• Perform coding, implementation, debugging, and production support\n• Conduct unit testing, integration testing, and issue resolution\n• Develop scalable APIs and backend services\n• Participate in solution design and technical discussions\n• Collaborate with business and technical stakeholders\n• Handle deployment, documentation, and application maintenance\n\nInterested candidates can share their updated resume to:\nTalent@infogrowth.in\n\nPlease share the below details along with your resume:\n\nCandidate Name (Full)\n• Contact Details\n• Email ID\n• Education\n• Total Experience\n• Relevant Experience\n• Current Company\n• Notice Period\n• Current Location\n• Preferred Location\n• Current CTC\n• Expected CTC\n• Offer / Pipeline Details\n\n\n\nAbout InfoGrowth:\nInfoGrowth Private Limited is a fast-growing IT Services, Cloud Solutions, Staffing, and Digital Transformation company delivering technology solutions and hiring services for global clients across Cloud, DevOps, Infrastructure, Software Development, and Enterprise IT domains.\n\n\n\n\nThanks & Regards\nAtiya Khatoon | HR Manager\n\nFollow me for quick response to your application:\nhttps://www.linkedin.com/in/atiya-khatoon-72b512248/",
+      "on_screen_text": "",
+      "caption": "",
+      "multimodal_context": "=== SPOKEN AUDIO TRANSCRIPT ===\nCompany: Infogrowth\nRole: Fullstack Developer\nRecruiter Email: Talent@infogrowth.in\n\nJob Description:\nHello Candidate,\n\n\n\n\nHiring: Java Full Stack Developers (Junior & Senior) | Banking Client | Mumbai (Airoli)\n\nInfoGrowth is hiring Java Full Stack Developers for a leading Banking / Financial Services client.\n\nLocation: Mumbai (Airoli)\nDomain: Banking / Financial Services\nImmediate Joiners Preferred\n\nJunior Full Stack Developer\n\nExperience: 3-5 Years\nBudget: 5-8 LPA\nPositions: Multiple\n\nSenior Full Stack Developer\n\nExperience: 6-10 Years\nBudget: 12-15 LPA\nPositions: Multiple\n\nRequired Skills:\n\nJava 8+\n• Spring Boot & REST API Development\n• Angular\n• Oracle 12c / 19c\n• MySQL & NoSQL Databases\n• PL/SQL\n• .NET MVC / .NET Core Knowledge\n• Linux & Windows Environment\n• Microservices Architecture\n• SDLC & Agile Methodology\n• Debugging & Production Support\n• Analytical & Troubleshooting Skills\n• Banking / Financial Domain Experience\n• UPI / CBDC / IMPS Exposure Preferred\n\nKey Responsibilities:\n\nDevelop and maintain enterprise banking applications\n• Perform coding, implementation, debugging, and production support\n• Conduct unit testing, integration testing, and issue resolution\n• Develop scalable APIs and backend services\n• Participate in solution design and technical discussions\n• Collaborate with business and technical stakeholders\n• Handle deployment, documentation, and application maintenance\n\nInterested candidates can share their updated resume to:\nTalent@infogrowth.in\n\nPlease share the below details along with your resume:\n\nCandidate Name (Full)\n• Contact Details\n• Email ID\n• Education\n• Total Experience\n• Relevant Experience\n• Current Company\n• Notice Period\n• Current Location\n• Preferred Location\n• Current CTC\n• Expected CTC\n• Offer / Pipeline Details\n\n\n\nAbout InfoGrowth:\nInfoGrowth Private Limited is a fast-growing IT Services, Cloud Solutions, Staffing, and Digital Transformation company delivering technology solutions and hiring services for global clients across Cloud, DevOps, Infrastructure, Software Development, and Enterprise IT domains.\n\n\n\n\nThanks & Regards\nAtiya Khatoon | HR Manager\n\nFollow me for quick response to your application:\nhttps://www.linkedin.com/in/atiya-khatoon-72b512248/",
+      "has_visual_text": false,
+      "status": "ACTIVE",
+      "applied_components": [
+        "resume_editor.py & optimizer.py (ATS tailoring rules)",
+        "keyword_tracker.py & linkedin_agent.py (+1 queries)",
+        "qa_memory.py (+2 expert Q&A answers)",
+        "system_ideas_backlog.json (+2 feature ideas)"
+      ],
+      "created_at": "2026-12-02 10:20:04",
+      "applied_at": "2026-12-02 10:20:04"
+    },
+    "reel_20261203_113641_842acf": {
+      "id": "reel_20261203_113641_842acf",
+      "source": "Screenshot_20261203-113304.LinkedIn.png",
+      "is_url": false,
+      "title": "Java Full Stack Developer Job Opportunity",
+      "category": "JOB_SEARCH",
+      "summary": "Buzzworks is hiring Java Full Stack Developers with React.js skills for immediate joiners, with a face-to-face interview scheduled for this Saturday.",
+      "actionable_takeaways": [
+        "Search for job openings on LinkedIn or job boards using relevant keywords like #JavaDeveloper, #JavaFullStackDeveloper, #ReactJS, #SpringBoot, #Microservices",
+        "Update resume to include current CTC, expected CTC, notice period, current location, and preferred location",
+        "Share updated resume through DM or email to Ahalya Ramakrishnan, Puspalata Sahoo, or Smitha@buzzworks.com"
+      ],
+      "system_updates": {
+        "search_queries": [
+          "#JavaDeveloper",
+          "#JavaFullStackDeveloper",
+          "#ReactJS",
+          "#SpringBoot",
+          "#Microservices"
+        ],
+        "resume_power_verbs": [
+          "Developed",
+          "Designed",
+          "Implemented"
+        ],
+        "resume_bullet_formula": "e.g. Developed [X] using [Y] and [Z]",
+        "feature_ideas": [
+          {
+            "title": "Resume Parser and Formatter",
+            "description": "Automatically parse and format resumes to match the required format for job applications",
+            "potential_impact": "HIGH",
+            "target_module": "resume_editor"
+          },
+          {
+            "title": "Job Search and Matching",
+            "description": "Use natural language processing to match job openings with candidate skills and experience",
+            "potential_impact": "MEDIUM",
+            "target_module": "linkedin"
+          }
+        ]
+      },
+      "transcript": "1:33 © wo 4 Aa\n\n< java full stack developer\n\nPosts Jobs People Companies Groups Scho\n\nmnt Key Account Manager at Buzzworks Busi...\nwo 16h-®\n\nof WE ARE HIRING | JAVA FULL STACK DEVELOPERS |\nIMMEDIATE JOINERS!\n\nWe are hiring experienced Java Developers with React,js skills\nfor exciting opportunities with a leading MNC!\n\nPosition: Java Full Stack Developer (Java + React.js)\nExperience: 6+ Years\n\nLocations: Bangalore & Chennai\n\nWork Mode: Hybrid\n\nJoining: Immediate Joiners Preferred\n\nInterview: Face-to-Face (F2F) - Coming Saturday\n\n2\n\nMust-Have Skills:\n\nStrong experience in Core Java\n\nSpring Boot & Microservices\n\nHands-on experience with React.js\n\nREST API development and integration\n\nGood experience in application development\n\ns® Candidates should be available for a face-to-face interview\nthis coming Saturday.\n\n2 Interested candidates: Share your updated resume through\nDM Ahalya Ramakrishnan Puspalata Sahoo or\nSmitha@buzzworks.com\n\nPlease include:\nCurrent CTC\nExpected CTC\nNotice Period / LWD\nCurrent Location\nPreferred Location\n\nIf you know someone who matches this requirement,\nplease tag or share this opportunity with them!\n\n#Hiring #JavaDeveloper #JavaFullStackDeveloper\n#ReactJS #SpringBoot #Microservices #ImmediateJoiners\n#BangaloreJobs #ChennaiJobs #HybridWork #MNCJobs\n#F2Finterview #ITJobs\n\n@- S30 BY °\n\na Shaik Mahammad Sohel -3rd+ — + Follow",
+      "on_screen_text": "",
+      "caption": "",
+      "multimodal_context": "=== SPOKEN AUDIO TRANSCRIPT ===\n1:33 © wo 4 Aa\n\n< java full stack developer\n\nPosts Jobs People Companies Groups Scho\n\nmnt Key Account Manager at Buzzworks Busi...\nwo 16h-®\n\nof WE ARE HIRING | JAVA FULL STACK DEVELOPERS |\nIMMEDIATE JOINERS!\n\nWe are hiring experienced Java Developers with React,js skills\nfor exciting opportunities with a leading MNC!\n\nPosition: Java Full Stack Developer (Java + React.js)\nExperience: 6+ Years\n\nLocations: Bangalore & Chennai\n\nWork Mode: Hybrid\n\nJoining: Immediate Joiners Preferred\n\nInterview: Face-to-Face (F2F) - Coming Saturday\n\n2\n\nMust-Have Skills:\n\nStrong experience in Core Java\n\nSpring Boot & Microservices\n\nHands-on experience with React.js\n\nREST API development and integration\n\nGood experience in application development\n\ns® Candidates should be available for a face-to-face interview\nthis coming Saturday.\n\n2 Interested candidates: Share your updated resume through\nDM Ahalya Ramakrishnan Puspalata Sahoo or\nSmitha@buzzworks.com\n\nPlease include:\nCurrent CTC\nExpected CTC\nNotice Period / LWD\nCurrent Location\nPreferred Location\n\nIf you know someone who matches this requirement,\nplease tag or share this opportunity with them!\n\n#Hiring #JavaDeveloper #JavaFullStackDeveloper\n#ReactJS #SpringBoot #Microservices #ImmediateJoiners\n#BangaloreJobs #ChennaiJobs #HybridWork #MNCJobs\n#F2Finterview #ITJobs\n\n@- S30 BY °\n\na Shaik Mahammad Sohel -3rd+ — + Follow",
+      "has_visual_text": false,
+      "status": "ACTIVE",
+      "applied_components": [
+        "resume_editor.py & optimizer.py (ATS tailoring rules)",
+        "keyword_tracker.py & linkedin_agent.py (+5 queries)",
+        "system_ideas_backlog.json (+2 feature ideas)"
+      ],
+      "created_at": "2026-12-03 11:36:58",
+      "applied_at": "2026-12-03 11:36:58"
+    },
+    "reel_20261203_133952_040ffe": {
+      "id": "reel_20261203_133952_040ffe",
+      "source": "Naukri_JD_Clover_Infotech_031226018183.txt",
+      "is_url": false,
+      "title": "Java Developer Job Description",
+      "category": "GENERAL_STRATEGY",
+      "summary": "A job description for a Java Developer role at Clover Infotech, highlighting key skills and requirements.",
+      "actionable_takeaways": [],
+      "system_updates": {
+        "search_queries": [
+          "site:cloverinfotech.com java developer",
+          "java developer job description"
+        ],
+        "feature_ideas": [
+          {
+            "title": "Job Description Parser",
+            "description": "Automatically extract key skills and requirements from job descriptions to improve resume matching and job search queries.",
+            "potential_impact": "HIGH",
+            "target_module": "resume_editor"
+          }
+        ]
+      },
+      "transcript": "Company: Clover Infotech\nRole: Java Developer\nRecruiter Email: Bhumi.dixit@cloverinfotech.com\n\nJob Description:\nore Java & OOP: Strong grasp of object-oriented programming, collections, concurrency/multithreading, and design patterns.\nFrameworks & web tech: Experience with Java EE/Jakarta EE, Spring / Spring Boot, REST APIs, and basic web technologies.\nDatabases & ORM: Hands-on experience with relational databases (such as MySQL, Oracle, or SQL Server) or NoSQL stores, plus ORM tools like Hibernate or JPA.\nTooling & DevOps: Familiarity with build tools (Maven or Gradle), Git, unit testing frameworks (like JUnit), and CI/CD or cloud/container platforms (Docker, Kubernetes, AWS, or Azure).\nEducation & experience: Bachelor's degree in Computer Science, Engineering, or a related field (or equivalent practical experience), plus relevant hands-on Java experience.\n\nKindly fill in the information:\n\nFull Name:\nContact Number:\nEmail ID:\nTotal Experience:\nRelevant Experience:\nCurrent Company:\nCurrent CTC:\nExpected CTC:\nNotice Period:\nCurrent Location:\nPreferred Location:\nPrimary Skills:\n\nLooking forward to connecting with you!\n\n\n\n\nBhumi.dixit@cloverinfotech.com\n\n8657921887",
+      "on_screen_text": "",
+      "caption": "",
+      "multimodal_context": "=== SPOKEN AUDIO TRANSCRIPT ===\nCompany: Clover Infotech\nRole: Java Developer\nRecruiter Email: Bhumi.dixit@cloverinfotech.com\n\nJob Description:\nore Java & OOP: Strong grasp of object-oriented programming, collections, concurrency/multithreading, and design patterns.\nFrameworks & web tech: Experience with Java EE/Jakarta EE, Spring / Spring Boot, REST APIs, and basic web technologies.\nDatabases & ORM: Hands-on experience with relational databases (such as MySQL, Oracle, or SQL Server) or NoSQL stores, plus ORM tools like Hibernate or JPA.\nTooling & DevOps: Familiarity with build tools (Maven or Gradle), Git, unit testing frameworks (like JUnit), and CI/CD or cloud/container platforms (Docker, Kubernetes, AWS, or Azure).\nEducation & experience: Bachelor's degree in Computer Science, Engineering, or a related field (or equivalent practical experience), plus relevant hands-on Java experience.\n\nKindly fill in the information:\n\nFull Name:\nContact Number:\nEmail ID:\nTotal Experience:\nRelevant Experience:\nCurrent Company:\nCurrent CTC:\nExpected CTC:\nNotice Period:\nCurrent Location:\nPreferred Location:\nPrimary Skills:\n\nLooking forward to connecting with you!\n\n\n\n\nBhumi.dixit@cloverinfotech.com\n\n8657921887",
+      "has_visual_text": false,
+      "status": "ACTIVE",
+      "applied_components": [
+        "keyword_tracker.py & linkedin_agent.py (+1 queries)",
+        "system_ideas_backlog.json (+1 feature ideas)"
+      ],
+      "created_at": "2026-12-03 13:39:59",
+      "applied_at": "2026-12-03 13:39:59"
+    },
+    "reel_20261204_134133_e92ea0": {
+      "id": "reel_20261204_134133_e92ea0",
+      "source": "Naukri_JD_Company_031226023136.txt",
+      "is_url": false,
+      "title": "ATS Hacks for AWS Cloud Security Role",
+      "category": "RESUME_ATS",
+      "summary": "Extract relevant experience and skills from your resume to match the job description, and format your resume to pass ATS filters.",
+      "actionable_takeaways": [
+        "Use keywords from the job description in your resume, especially for AWS Cloud, Cloud Migration, and CloudWatch.",
+        "Highlight relevant experience in the range of 4-8 years, and mention specific skills like Terraform/CloudFormation, IaC, and Python/Lambda automation.",
+        "Format your resume to match the ATS-friendly format, with clear headings and bullet points."
+      ],
+      "system_updates": {
+        "resume_power_verbs": [
+          "Developed",
+          "Implemented",
+          "Managed",
+          "Improved"
+        ],
+        "resume_bullet_formula": "e.g. Successfully migrated [X] applications to AWS Cloud, resulting in [Y] cost savings and [Z] improved security.",
+        "resume_ats_rules": [
+          "Use a clear and concise format with bullet points and headings.",
+          "Use keywords from the job description in the first 2-3 lines of the resume.",
+          "Avoid using tables or images in the resume."
+        ],
+        "feature_ideas": [
+          {
+            "title": "ATS Resume Parser",
+            "description": "Develop a feature to parse resumes and extract relevant information, such as experience, skills, and education.",
+            "potential_impact": "HIGH",
+            "target_module": "resume_editor"
+          },
+          {
+            "title": "Resume Keyword Extractor",
+            "description": "Create a feature to extract keywords from the job description and match them with the resume, highlighting relevant experience and skills.",
+            "potential_impact": "MEDIUM",
+            "target_module": "resume_editor"
+          }
+        ]
+      },
+      "transcript": "Company: \nRole: AWS Cloud Security\nRecruiter Email: K.Deepthi@blackwhite.in\n\nJob Description:\nHi,\n\nGreetings for the day!\n\n\nAbout Us\nIncorporated in 2006, we are an 18-year-old recruitment and staffing company; we are a provider of manpower for some of the Fortune 500 companies for junior/middle/executive talent.\n\nAbout Client\nHiring for One of Our Multinational Corporations!\n\nJob Title: AWS Cloud Security\n\nQualification: Any graduate\n\nRelevant Experience: 4 - 8 years\n\nMust-Have Skills (Mandatory): AWS Cloud, Cloud Migration, CloudWatch, AWS Landing Zones, Terraform/CloudFormation, IaC, Python/Lambda automation, IAM& Security Governance, DevSecOps/CI/CD, and AWSNetworking\n\nLocation: Pune, Hyderabad, Gurgaon, Bangalore, and Kolkata\n\nJob Type: Permanent\n\nNotice period: Immediate Joiners60 days\n\nMode of Interview: Virtual\n\nMode of Work: WFO\n\nDeepthi\n\nStaffing Analyst (IT Recruiter)\n\nBlack and White Business Solutions Pvt. Ltd.\n\nBangalore, Karnataka, India.\n\nK.Deepthi@blackwhite.in | www.blackwhite.in\n\n\n\n\nIF YOU ARE INTERESTED, THEN SHARE THE FOLLOWING DETAILS (MANDATORY):\n\nUPDATED CV\nCURRENT COMPANY WITH DESIGNATION\nFULL NAME AS PER AADHAR CARD\nCONTACT NO\nEMAIL ID\nCURRENT LOCATION\nPREFERRED LOCATION\nCURRENT CTC\nEXPECTED CTC\nOFFICIAL NOTICE PERIOD/LAST WORKING DAY\nDATE OF BIRTH\nNUMBER OF COMPANIES WORKED\nOFFERS IF ANY\nEDUCATION\nEXPERIENCE",
+      "on_screen_text": "",
+      "caption": "",
+      "multimodal_context": "=== SPOKEN AUDIO TRANSCRIPT ===\nCompany: \nRole: AWS Cloud Security\nRecruiter Email: K.Deepthi@blackwhite.in\n\nJob Description:\nHi,\n\nGreetings for the day!\n\n\nAbout Us\nIncorporated in 2006, we are an 18-year-old recruitment and staffing company; we are a provider of manpower for some of the Fortune 500 companies for junior/middle/executive talent.\n\nAbout Client\nHiring for One of Our Multinational Corporations!\n\nJob Title: AWS Cloud Security\n\nQualification: Any graduate\n\nRelevant Experience: 4 - 8 years\n\nMust-Have Skills (Mandatory): AWS Cloud, Cloud Migration, CloudWatch, AWS Landing Zones, Terraform/CloudFormation, IaC, Python/Lambda automation, IAM& Security Governance, DevSecOps/CI/CD, and AWSNetworking\n\nLocation: Pune, Hyderabad, Gurgaon, Bangalore, and Kolkata\n\nJob Type: Permanent\n\nNotice period: Immediate Joiners60 days\n\nMode of Interview: Virtual\n\nMode of Work: WFO\n\nDeepthi\n\nStaffing Analyst (IT Recruiter)\n\nBlack and White Business Solutions Pvt. Ltd.\n\nBangalore, Karnataka, India.\n\nK.Deepthi@blackwhite.in | www.blackwhite.in\n\n\n\n\nIF YOU ARE INTERESTED, THEN SHARE THE FOLLOWING DETAILS (MANDATORY):\n\nUPDATED CV\nCURRENT COMPANY WITH DESIGNATION\nFULL NAME AS PER AADHAR CARD\nCONTACT NO\nEMAIL ID\nCURRENT LOCATION\nPREFERRED LOCATION\nCURRENT CTC\nEXPECTED CTC\nOFFICIAL NOTICE PERIOD/LAST WORKING DAY\nDATE OF BIRTH\nNUMBER OF COMPANIES WORKED\nOFFERS IF ANY\nEDUCATION\nEXPERIENCE",
+      "has_visual_text": false,
+      "status": "ACTIVE",
+      "applied_components": [
+        "resume_editor.py & optimizer.py (ATS tailoring rules)",
+        "system_ideas_backlog.json (+2 feature ideas)"
+      ],
+      "created_at": "2026-12-04 13:41:51",
+      "applied_at": "2026-12-04 13:41:51"
+    },
+    "reel_20261205_100634_829bba": {
+      "id": "reel_20261205_100634_829bba",
+      "source": "Naukri_JD_Company_041226011401.txt",
+      "is_url": false,
+      "title": "ATS Hacks for OpenText Software Developer Role",
+      "category": "RESUME_ATS",
+      "summary": "Extract relevant keywords and phrases from the job description to optimize your resume for ATS and increase chances of passing the initial screening.",
+      "actionable_takeaways": [
+        "Use keywords like 'Core Java', 'Java Script', 'Enterprise Java', 'SQL', 'PLSQL', 'Jasper/BIRT Reports', 'JQuery', 'High Charts' in your resume",
+        "Highlight experience with RDBMS, UI design and development, application servers (Tomcat, Jboss), design patterns, and testing of enterprise class systems",
+        "Include skills like Angular, Spring, Hibernate, UNIX/Linux, CI-CD process, Ansible, Ant, XSL, SVN, Git, and strong communication skills"
+      ],
+      "system_updates": {
+        "resume_power_verbs": [
+          "Developed",
+          "Designed",
+          "Implemented",
+          "Managed",
+          "Improved"
+        ],
+        "resume_bullet_formula": "e.g. Developed [X] using [Y] and [Z] to achieve [result]",
+        "resume_ats_rules": [
+          "Use keywords from the job description in your resume",
+          "Format your resume with clear headings and bullet points",
+          "Keep your resume concise and focused on relevant experience"
+        ],
+        "search_queries": [
+          "site:opentext.com software developer Bangalore",
+          "site:opentext.com Java developer Bangalore"
+        ],
+        "feature_ideas": [
+          {
+            "title": "Resume Keyword Extractor",
+            "description": "Automatically extract relevant keywords from the job description and suggest them for inclusion in the resume",
+            "potential_impact": "HIGH",
+            "target_module": "resume_editor"
+          },
+          {
+            "title": "ATS Optimization Tool",
+            "description": "Provide suggestions for optimizing the resume for ATS, including formatting and keyword suggestions",
+            "potential_impact": "MEDIUM",
+            "target_module": "resume_editor"
+          }
+        ]
+      },
+      "transcript": "Company: \nRole: OpenText is hiring For Software Developers- Bangalore\nRecruiter Email: rvl@opentext.com\n\nJob Description:\nHope you are doing well!!\n\nWe are conducting in-person interviews at our OpenText Bangalore office.\n\nInterested candidates who are available for an F2F interview on 7th December, Monday. please share your updated resume to **rvl@opentext.com** along with the following details:\n\nCurrent CTC:\nExpected CTC:\nNotice Period:\n\n\n\nPlease respond only if you are available for an in-person interview on Monday 7th Dec.\n\n\n\n\nPlease find the JD below:\n\n\n\nHands on expertise on technology skills Core Java*, Java Script* and Enterprise Java.\nExperience knowledge of SQL*, PLSQL, Jasper/BIRT Reports, JQuery, High Charts.\nKnowledge in database design with any RDBMS\nExperience in UI design and development.\nExperience working on any one Application servers (Tomcat, Jboss, etc.).\nExperience in designing/development (design patterns*) and testing of enterprise class systems.\nGood to have experience in Frameworks like Angular, Spring, Hibernate.\nKnowledge on UNIX/Linux knowledge, CI-CD process*, Ansible*.\nKnowledge in Ant and XSL.\nPrior experience developing software using IDE (JBuilder / Eclipse/ IntelliJ).\nExperience working with Version Management Tools (SVN, Git).\nStrong communication skills - verbal, written.\n\n\n\nAbout OpenText:\n\n\n\n\nOpenText is a leading Cloud and AI company that provides organizations around the world with a comprehensive suite of Business AI, Business Clouds, and Business Technology. We help organizations grow, innovate, become more efficient and effective, and do so in a trusted and secure waythrough Information Management.",
+      "on_screen_text": "",
+      "caption": "",
+      "multimodal_context": "=== SPOKEN AUDIO TRANSCRIPT ===\nCompany: \nRole: OpenText is hiring For Software Developers- Bangalore\nRecruiter Email: rvl@opentext.com\n\nJob Description:\nHope you are doing well!!\n\nWe are conducting in-person interviews at our OpenText Bangalore office.\n\nInterested candidates who are available for an F2F interview on 7th December, Monday. please share your updated resume to **rvl@opentext.com** along with the following details:\n\nCurrent CTC:\nExpected CTC:\nNotice Period:\n\n\n\nPlease respond only if you are available for an in-person interview on Monday 7th Dec.\n\n\n\n\nPlease find the JD below:\n\n\n\nHands on expertise on technology skills Core Java*, Java Script* and Enterprise Java.\nExperience knowledge of SQL*, PLSQL, Jasper/BIRT Reports, JQuery, High Charts.\nKnowledge in database design with any RDBMS\nExperience in UI design and development.\nExperience working on any one Application servers (Tomcat, Jboss, etc.).\nExperience in designing/development (design patterns*) and testing of enterprise class systems.\nGood to have experience in Frameworks like Angular, Spring, Hibernate.\nKnowledge on UNIX/Linux knowledge, CI-CD process*, Ansible*.\nKnowledge in Ant and XSL.\nPrior experience developing software using IDE (JBuilder / Eclipse/ IntelliJ).\nExperience working with Version Management Tools (SVN, Git).\nStrong communication skills - verbal, written.\n\n\n\nAbout OpenText:\n\n\n\n\nOpenText is a leading Cloud and AI company that provides organizations around the world with a comprehensive suite of Business AI, Business Clouds, and Business Technology. We help organizations grow, innovate, become more efficient and effective, and do so in a trusted and secure waythrough Information Management.",
+      "has_visual_text": false,
+      "status": "ACTIVE",
+      "applied_components": [
+        "resume_editor.py & optimizer.py (ATS tailoring rules)",
+        "keyword_tracker.py & linkedin_agent.py (+0 queries)",
+        "system_ideas_backlog.json (+2 feature ideas)"
+      ],
+      "created_at": "2026-12-05 10:06:55",
+      "applied_at": "2026-12-05 10:06:55"
     }
   }
 }

@@ -4,6 +4,7 @@
 ### Autonomous Multi-Platform Job Application, ATS Resume Tailoring & Recruiter Outreach Platform
 
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)]()
 [![Playwright](https://img.shields.io/badge/playwright-chromium-green.svg)](https://playwright.dev/)
 [![Local LLM](https://img.shields.io/badge/LLM-Ollama%20%7C%20Llama%203.1-orange.svg)](https://ollama.com/)
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/License-PolyForm%20Noncommercial-red.svg)](LICENSE)
@@ -63,7 +64,7 @@ The engine coordinates multiple independent platform workers via a unified orche
 
 ### 🌐 13 Automated Hiring Platforms & Handlers
 - **LinkedIn**: Pan-India & Remote multi-query search with virtual list scrolling, 1-click Easy Apply solver, and intelligent ATS bridge routing for external Workday/Greenhouse/Forms links.
-- **LinkedIn Connection Outreach**: Targeted outreach to Hiring Managers and Technical Recruiters at priority hiring companies and staffing agencies, with automated post-acceptance welcome direct messaging.
+- **LinkedIn Connection Outreach**: Targeted outreach to Hiring Managers and Technical Recruiters at priority hiring companies and staffing agencies, with automated post-acceptance welcome messaging and an existing 1st-degree connection fallback (`fallback_to_existing_connections`) that skips prior chats (`skip_if_prior_chat_exists`).
 - **Naukri**: Heartbeat profile refresh toggles, automated 1-click apply, multi-page pagination, and smart answering of recruiter screening questions.
 - **Indeed, Foundit & Shine**: High-volume job search filtering by experience, salary, and location with negative keyword exclusions.
 - **Wellfound & Jobgether**: Startup ecosystems and remote global job hunting automation.
@@ -84,7 +85,7 @@ The engine coordinates multiple independent platform workers via a unified orche
   4. **Data Analyst**: Relational data modeling, SQL query optimization (40-65% speedups), Power BI, automated ETL pipelines.
   5. **Data Scientist / Applied ML**: Applied ML pipelines, NLP/embeddings, OCR document extraction, and model evaluation.
 - **Dynamic 1-Page Layout Budgeting**: ReportLab vector PDF compiler with auto-compaction algorithms that adaptively compress margins and typography, guaranteeing the resume never spills onto an awkward second page.
-- **Adaptive Subtitles & Keyword Ranking**: Automatically formats role-aligned headlines (e.g. `Forward Deployed Engineer | Python • Java • PostgreSQL • AWS • API Integrations`) and bubbles up JD-demanded keywords to the top of experience bullets.
+- **Adaptive Subtitles, Role-Filtered Skills & Keyword Ranking**: Automatically formats role-aligned headlines (e.g. `Forward Deployed Engineer | Python • Java • PostgreSQL • AWS • API Integrations`), filters out unrelated track skill categories unless requested by the role/JD, and bubbles up JD-demanded keywords to the top of experience bullets.
 - **Curated Standalone Resume Templates**: Includes production-grade Markdown templates for quick review or direct portal uploads:
   - [`Amrit_Kumar_Forward_Deployed_Engineer_Resume.md`](file:///Users/amrit/Documents/JobAutomation/Amrit_Kumar_Forward_Deployed_Engineer_Resume.md)
   - [`Amrit_Kumar_Technical_Project_Manager_Resume.md`](file:///Users/amrit/Documents/JobAutomation/Amrit_Kumar_Technical_Project_Manager_Resume.md)
@@ -103,7 +104,8 @@ The engine coordinates multiple independent platform workers via a unified orche
 - **Dual Execution Engine**: Runs **automated Playwright WhatsApp Web dispatch** (default) with tailored resume PDF attachment, or **assisted 1-Tap Click-to-Chat links** (`wa.me`) delivered as interactive buttons to your Telegram bot (`--assisted` or `/whatsapp`).
 - **Anti-Ban Throttling**: Strict daily safety pacing (default: 10 messages/day, 90–180s randomized jitter delays, 10:00 AM–6:30 PM IST Mon–Sat business hours gate, dynamic spintax variation) and invalid number checks to keep your personal WhatsApp account secure.
 
-### 🛡️ Humanized Browsing & Account Safety
+### 🛡️ Humanized Browsing, Cross-Platform OS Support & Account Safety
+- **Native macOS, Windows & Linux Support** via [`platform_utils.py`](platform_utils.py): Cross-platform advisory file locking (`fcntl` on Unix / `msvcrt` on Windows), UTF-8 logging & console stdio, OS-aware Chrome/Tesseract/ffmpeg/yt-dlp discovery, portable relative/base path resolution, and native keep-awake (`caffeinate` on macOS, `SetThreadExecutionState` on Windows).
 - Uses persistent, dedicated browser profiles for each platform (`browser_profile/`).
 - Humanized cursor movements, randomized interaction intervals (4–8s), and exponential backoff to avoid detection.
 - Configurable daily quota gates to stay strictly within platform limits (e.g. 12/day LinkedIn connection safety limit to avoid 7-day platform invitation restrictions).
@@ -113,11 +115,14 @@ The engine coordinates multiple independent platform workers via a unified orche
 ## 🏁 Quick Start
 
 ### 1. Prerequisites
-- **Python 3.9+**
-- **Google Chrome** installed
+- **Python 3.9+** (macOS, Windows 10/11, or Linux)
+- **Google Chrome** installed (or Playwright's bundled Chromium fallback)
+- **Tesseract OCR** on `PATH` (for flyer/screenshot OCR) and optional **ffmpeg** + **yt-dlp** (for Reel knowledge ingestion)
 - **Ollama** running locally (Optional, for offline LLM resume tailoring):
   ```bash
+  # macOS / Linux:
   curl -fsSL https://ollama.com/install.sh | sh
+  # Windows: install from https://ollama.com/download/windows
   ollama run llama3.1:8b
   ```
 
@@ -127,14 +132,16 @@ git clone https://github.com/amritkr1999/JobAutomation.git
 cd JobAutomation
 
 # Create virtual environment
-python3 -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+python3 -m venv venv          # On Windows: python -m venv venv
+source venv/bin/activate      # On Windows: venv\Scripts\activate
 
 # Run Automated Setup Wizard
-python3 setup_wizard.py
+python setup_wizard.py
 ```
 
 The setup wizard will automatically verify dependencies, initialize local folders, and generate `config.json` and `data/master_resume.json` from templates.
+
+> **Windows Note:** If copying an existing `config.json` from macOS, `platform_utils.py` automatically maps `JobAutomation/` paths and detects Chrome on Windows. You only need to update `paths.dropzone` (if using Google Drive) and re-run `--login-<portal>` once per portal, since Chrome cookie encryption differs between macOS Keychain and Windows DPAPI.
 
 ---
 
@@ -232,13 +239,14 @@ python3 whatsapp_agent.py --dispatch --assisted  # Push 1-tap wa.me links to Tel
 ### Launch Mission Control Web Dashboard
 Monitor live telemetry, application history, bottlenecks, recruiter replies, and review pending questions:
 ```bash
-# Start background service
+# macOS background service
 ./manage_dashboard.sh start
-
-# Check service health and port status
 ./manage_dashboard.sh status
+
+# Windows / Cross-platform direct launch (opens browser automatically)
+python dashboard.py --open
 ```
-Open **`http://localhost:8765`** in your browser or double-click **`Job Automation Dashboard.app`** to view the real-time operational dashboard and the **`🔍 Live Bottlenecks & Weekly Health`** tab.
+Open **`http://localhost:8765`** in your browser (or double-click **`Job Automation Dashboard.app`** on macOS) to view the real-time operational dashboard and the **`🔍 Live Bottlenecks & Weekly Health`** tab. On Windows, schedule recurring runs of `python run_all.py` via **Windows Task Scheduler** instead of macOS `launchd`.
 
 ---
 

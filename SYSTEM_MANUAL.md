@@ -300,6 +300,7 @@ graph TD
        - **Hiring Manager Pitch**: Notes engineering leadership at `{company}`, highlights scalable backend and cloud systems experience, and opens discussion for relevant openings on their team.
        - **Default Professional Pitch**: Courteous introduction establishing immediate warm contact.
      - Deduplicates sent messages to guarantee **zero duplicate messages** to the same connection.
+     - **Existing 1st-Degree Connection Fallback (`fallback_to_existing_connections`)**: When newly accepted connection volume is below `max_messages_per_run`, optionally scans existing 1st-degree connections (`existing_connections_max_per_run`, `existing_connections_max_scrolls`), skips anyone with prior message history (`skip_if_prior_chat_exists: true`), and sends tailored check-in pitches using `existing_templates`.
 - **CLI Commands for Target Management & Outreach**:
   - `python3 linkedin_agent.py --list-targets`: Display current list of target hiring companies and recruitment agencies.
   - `python3 linkedin_agent.py --add-company "Company Name"`: Add a new company to the target hiring list.
@@ -530,7 +531,7 @@ graph TD
 ### O. On-Demand Resume Editor & PDF Generator ([`resume_editor.py`](file:///Users/amrit/Documents/JobAutomation/resume_editor.py), [`resume_engine.py`](file:///Users/amrit/Documents/JobAutomation/resume_engine.py))
 - **Dedicated Recruiter Modification Workflow**: Tailors resume title, professional summary, highlighted skills, and experience bullets in seconds when an HR recruiter calls asking for specific tweaks.
 - **Centralized Master Data Store**: All profile info, skills, bullet pools with keyword tags, and projects live in [`data/master_resume.json`](file:///Users/amrit/Documents/JobAutomation/data/master_resume.json), eliminating hardcoded strings.
-- **Intra-Category Keyword Bubble Sorting**: Automatically re-orders individual technical skills within categories so the specific skills demanded by the JD appear first on the page.
+- **Intra-Category Keyword Bubble Sorting & Role-Filtered Categories**: Re-orders technical skills within categories so JD-demanded skills appear first, and filters specialized track categories (`Data Analysis & BI`, `Machine Learning & Data Science`, `Solutions & Delivery Engineering`, `Technical Project & Agile Management`) unless explicitly relevant to the target role or JD (`reorder_skills_for_target`), keeping resumes concise (top 6 categories).
 - **Automated ATS Compatibility & Keyword Gap Auditing**: Evaluates keyword presence across the header, summary, skills, experience, and projects sections, outputting a quantifiable match score ($0-100\%$) and missing keyword alerts (`--score`).
 - **Dynamic Portal & ATS Integration**: Greenhouse, Workday, and Google/Microsoft Forms extract job titles and descriptions live from the DOM and compile on-the-fly tailored 1-page resumes via `ats_bridge.resolve_tailored_resume_for_ats`.
 - **Guaranteed 1-Page ATS PDF Compiler**: Dynamic auto-budgeting algorithm recalculates typography and spacing on the fly so the resume never spills onto an awkward second page.
@@ -540,7 +541,7 @@ graph TD
   - *Technical Project Manager (TPM / Scrum Master)* (Agile sprint governance, Jira/Linear, cross-squad alignment, release management)
   - *Data Analyst* (PostgreSQL/SQL query tuning, BI reporting, automated ETL)
   - *Data Scientist / Applied ML* (NLP, embeddings, document extraction, model evaluation)
-- **Instant macOS Preview & Finder**: Automatically pops open the freshly generated PDF in macOS Preview (`open`) and reveals it in Finder for instant email/WhatsApp dispatch.
+- **Instant OS Preview & File Reveal**: Automatically opens the freshly generated PDF in the OS default viewer (`open` on macOS Preview, `os.startfile` on Windows) and reveals it in Finder / Windows Explorer (`open -R` / `explorer /select,`) via `platform_utils.py`.
 - **Triple-Interface Flexibility**: Supports instant terminal one-liners, an interactive step-by-step CLI wizard, and a browser-based local Web UI editor (`--web`).
 
 ---
@@ -626,13 +627,18 @@ graph TD
 
 ---
 
-### S. Power Management & macOS Keep-Awake Controller ([`power_utils.py`](file:///Users/amrit/Documents/JobAutomation/power_utils.py))
+### S. Power Management & Cross-Platform OS Utilities ([`power_utils.py`](file:///Users/amrit/Documents/JobAutomation/power_utils.py), [`platform_utils.py`](file:///Users/amrit/Documents/JobAutomation/platform_utils.py))
 - **Continuous System Awake Assertions**:
-  - Spawns background `caffeinate -disu` during automation cycles to prevent macOS idle sleep, disk spin-down, and network interface drops.
-- **Context Manager Safety (`keep_awake_ctx`)**:
+  - **macOS**: Spawns background `caffeinate -disu` during automation cycles to prevent idle sleep, disk spin-down, and network interface drops.
+  - **Windows**: Calls Win32 `SetThreadExecutionState` (`ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED`) to keep the laptop awake during active runs and restores default power state on exit.
+- **Context Manager Safety (`MacKeepAwake`)**:
   - Uses Python context managers ensuring power assertions are cleanly and reliably terminated on task completion or unexpected exceptions, preventing zombie processes.
 - **Flexible Display Sleep (`--no-screen`)**:
   - Supports `--no-screen` flag: keeps the CPU, background automation, and network active while allowing physical screens to go to sleep naturally to save energy.
+- **Cross-Platform Native Windows & Unix Portability (`platform_utils.py`)**:
+  - **Advisory File Locking**: Uses `fcntl.flock` on Unix (`/tmp`) and `msvcrt.locking` on Windows (`%TEMP%`) so multi-process guards work natively on both OSes.
+  - **Portable Path & Binary Discovery**: Resolves `BASE_DIR` dynamically from the repository root, maps relative and copied macOS `JobAutomation/` paths on Windows, and auto-detects Chrome, Tesseract OCR, `ffmpeg`, and `yt-dlp` across macOS, Windows, and Linux.
+  - **UTF-8 Stdio & Subprocess Handling**: Forces UTF-8 encoding (`errors='replace'`) across Windows consoles, `logging.FileHandler` logs, and dashboard/agent subprocess pipes to prevent `cp1252` emoji crashes.
 
 ---
 
@@ -721,7 +727,7 @@ graph TD
 
 ## 3. Operational Schedules & Autonomous Execution
 
-The system is configured to run **100% autonomously in the background every day** using native macOS `launchd` agents. **You do NOT need to keep any terminal window open.**
+The system is configured to run **100% autonomously in the background every day** using native macOS `launchd` agents (or **Windows Task Scheduler** on Windows laptops). **You do NOT need to keep any terminal window open.**
 
 | Pipeline / Daemon | Trigger Schedule (IST) | Daily Limit | Execution Mode | What Happens Automatically |
 | :--- | :--- | :--- | :--- | :--- |
@@ -1118,8 +1124,8 @@ python3 test_forms_agent.py
 python3 generate_manual_pdf.py
 ```
 
-### Background Automation Daemons (macOS launchd)
-The system runs autonomously in the background without needing any terminal commands open:
+### Background Automation Daemons (macOS launchd / Windows Task Scheduler)
+On macOS, the system runs autonomously in the background without needing any terminal commands open (on Windows, create Task Scheduler triggers for `python run_all.py`, `python agent.py`, and `python notifier.py --bot`, and launch the dashboard with `python dashboard.py --open`):
 ```bash
 # 1. View live consolidated dashboard (shows background scheduler status)
 python3 run_all.py --status
@@ -1261,7 +1267,17 @@ All personal, screening, credential, and portal parameters are centralized in [`
       "auto_target_applied_companies": true,
       "post_acceptance_messaging": {
         "enabled": true,
+        "fallback_to_existing_connections": true,
+        "existing_connections_max_per_run": 5,
+        "existing_connections_max_scrolls": 4,
+        "skip_if_prior_chat_exists": true,
         "max_messages_per_run": 5,
+        "existing_templates": {
+          "agency_recruiter": "Hi {first_name}, hope you're doing well! Since we're connected here on LinkedIn, I wanted to share a quick update—I'm a Java & Full Stack Developer with 3+ years of experience...",
+          "hiring_manager": "Hi {first_name}, hope you're doing well! Great being connected with you on LinkedIn. I'm a Java & Full Stack Developer with 3+ years of experience building scalable microservices...",
+          "referral_lead": "Hi {first_name}, hope you're doing well! Since we're connected here on LinkedIn, I wanted to reach out...",
+          "default": "Hi {first_name}, hope you're doing well! Great staying connected here on LinkedIn..."
+        },
         "templates": {
           "agency_recruiter": "Hi {first_name}, thanks for connecting! I'm a Java & Full Stack Developer with 3+ years of experience specializing in Spring Boot, React, and AWS cloud systems. I'm actively exploring new opportunities (immediate joiner). Would love to stay on your radar for any upcoming engineering roles at {company} or within your client network. Looking forward to staying in touch!",
           "hiring_manager": "Hi {first_name}, thanks for connecting! Noticed your engineering leadership at {company}. I'm a Java & Full Stack Developer with 3+ years of experience building scalable microservices and cloud backends. Always keen to connect with fellow engineering folks and open to discussing relevant opportunities on your team. Best regards!",
@@ -1453,7 +1469,8 @@ All personal, screening, credential, and portal parameters are centralized in [`
 ├── keyword_tracker.py                     # Keyword conversion yield & discovered roles tracker
 ├── quota_manager.py                       # Paced 5-wave daily quota management engine
 ├── notifier.py                            # Telegram Bot API, human-in-the-loop alerts & daemon
-├── power_utils.py                         # macOS caffeinate display & sleep assertion controller
+├── platform_utils.py                      # Cross-platform Windows/macOS/Linux lock, path & binary utils
+├── power_utils.py                         # Cross-platform display & sleep assertion controller
 │
 ├── resume_editor.py                       # On-demand recruiter resume editor (CLI & Web UI)
 ├── resume_engine.py                       # 1-page ATS guaranteed ReportLab PDF compiler
@@ -1537,4 +1554,5 @@ All personal, screening, credential, and portal parameters are centralized in [`
 | Google / Microsoft Form Requires Sign-In | Form creator restricted questionnaire to authenticated users | Launch the forms profile once interactively: `python3 run_all.py --login-forms`. Sign in to your Google account; session cookies persist in `browser_profile/forms`. |
 | Gmail SMTP / IMAP `[AUTHENTICATIONFAILED]` | Standard Gmail password used instead of App Password | Google accounts require a dedicated 16-character Google App Password with 2-Factor Authentication enabled. Update `sender_app_password` in `config.json`. |
 | Mac Enters Sleep During Long Automation Runs | Default macOS power settings idling background CPU | Ensure `prevent_system_sleep: true` in `config.json`. The system automatically invokes `caffeinate -disu` via `power_utils.py`. Use `--no-screen` if you want display off while keeping the system active. |
+| Running on a Windows Laptop | Windows lacks `fcntl`, `launchd`, and macOS Keychain Chrome encryption | `platform_utils.py` handles `msvcrt` locks, UTF-8 stdio/logs, and Chrome/Tesseract discovery automatically. Install Tesseract/ffmpeg on `PATH`, re-login once per portal (`--login-<portal>`), and schedule runs via Windows Task Scheduler. |
 | Outdated PDF Manual | Markdown documentation updated without compiling PDF | Run `python3 generate_manual_pdf.py` to regenerate publication-grade `SYSTEM_MANUAL.pdf` with outline bookmarks and typography. |

@@ -23,8 +23,8 @@ Results-driven **Technical Project Manager (TPM)** with 3.5+ years of software e
 ### PROFESSIONAL EXPERIENCE
 
 #### **Contract Full Stack Developer (Technical Delivery Lead)** — *Ishavx Technology*
-*April 2026 – Present | Bengaluru, India (Remote)*
-- **Technical Sprint Leadership & Roadmapping:** Led agile sprint cadence, feature prioritization, and technical milestone planning for VendorInfra (B2B construction procurement platform), coordinating deliverables across front-end (React), back-end (Spring Boot), and cloud infrastructure teams.
+*Jun 2026 – Present | Bengaluru, India (Remote)*
+- **Technical Sprint Leadership & Roadmapping:** Led agile sprint cadence, feature prioritization, and technical milestone planning for VendorInfra (B2B construction procurement platform), coordinating deliverables across front-end (React 19), back-end (Spring Boot 3), and cloud infrastructure teams.
 - **Cross-Functional Architecture & Onboarding:** Partnered directly with enterprise clients and vendors to translate ambiguous procurement requirements into clear technical user stories and API contracts, accelerating client platform onboarding by 50%.
 - **SLA Tracking & Risk Mitigation:** Monitored system uptime and transaction throughput SLAs using AWS CloudWatch and operational dashboards, identifying performance bottlenecks early and maintaining zero unplanned downtime.
 - **Automated Workflow Delivery:** Oversaw the delivery of automated document processing and data ingestion pipelines, managing team scope and cutting manual verification overhead by 60%.
@@ -45,7 +45,7 @@ Results-driven **Technical Project Manager (TPM)** with 3.5+ years of software e
 *Lead Architect & Project Coordinator | Microservices, Python FastAPI, React 19, PostgreSQL*
 - Coordinated the end-to-end design and release of a 5-tier monorepo architecture, aligning roadmap deliverables between web, mobile (Expo), backend microservices, and AI pipeline components.
 - Established sprint quality gates, API documentation standards (Swagger), and error monitoring that ensured seamless multi-stage data ingestion across 10,000+ records.
-- Directed database performance refactoring that improved query execution speeds by 65%.
+- Directed database performance refactoring that improved query execution performance by 65%.
 
 #### **Healthcare Platform Initiatives (AROG & Medplat)**
 *Technical Delivery Contributor | PostgreSQL, ABDM Standards, Spring Boot, Microservices*

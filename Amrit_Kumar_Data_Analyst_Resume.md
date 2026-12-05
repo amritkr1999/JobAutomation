@@ -24,7 +24,7 @@ Results-driven **Data Analyst** with 3.5+ years of experience in solution analys
 ### PROFESSIONAL EXPERIENCE
 
 #### **Contract Full Stack Developer** — *Ishavx Technology*
-*April 2026 – Present | Bengaluru, India (Remote)*
+*Jun 2026 – Present | Bengaluru, India (Remote)*
 - **Data Modeling & Analytical SQL:** Designed and optimized normalized PostgreSQL schemas on AWS RDS for VendorInfra (B2B construction procurement platform), authoring complex SQL queries, views, and CTEs to track procurement spend, quotation turnaround times (TAT), and supplier bid variances.
 - **Automated ETL & Data Ingestion:** Engineered automated Python ETL data pipelines (Pandas, AsyncIO) to ingest, extract, and structure data from hundreds of unstructured procurement RFPs, supplier contracts, and vendor catalogs, cutting manual verification overhead by 60%.
 - **Operational Metrics & Telemetry:** Built real-time metric tracking and operational dashboards using AWS CloudWatch and web interfaces, delivering visibility into transaction volume trends, SLA compliance, and system throughput for leadership.

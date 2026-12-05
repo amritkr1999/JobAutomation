@@ -22,7 +22,7 @@ Data Scientist and software engineer with 3.5+ years of experience building appl
 ### EXPERIENCE
 
 #### **Contract Full Stack Developer** — *Ishavx Technology*
-*April 2026 – Present | Bengaluru, India (Remote)*
+*Jun 2026 – Present | Bengaluru, India (Remote)*
 - Built automated document parsing and entity extraction pipelines using Python and Vision/OCR models to structure unstructured procurement RFPs, contracts, and vendor catalogs.
 - Conducted exploratory data analysis on B2B procurement datasets in PostgreSQL on AWS RDS, engineering feature sets to track vendor bidding behavior and turnaround times (TAT).
 - Deployed reliable automated data ingestion and preprocessing workflows on AWS (S3, RDS), reducing manual document extraction time by 60%.

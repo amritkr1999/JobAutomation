@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "last_updated": "2026-11-21 10:09:20",
+  "last_updated": "2026-12-05 10:06:55",
   "power_verbs": [
     "Architected",
     "Engineered",
@@ -36,7 +36,10 @@
     "Managed",
     "Assessed",
     "Evaluated",
-    "Executed"
+    "Executed",
+    "Maintain",
+    "Build",
+    "Integrate"
   ],
   "ats_rules": [
     "Keep technical skills section comma-separated on single lines for optimal ATS indexing.",
@@ -74,7 +77,21 @@
     "Use specific keywords from the job description in your resume",
     "Include relevant certifications and education",
     "Use keywords like Java, Java 8+, Java TL, Java 17, OOPs, Collections, Multithreading, Spring Boot, Spring MVC, Microservices, REST APIs, Hibernate, JPA, Spring Data JPA, SQL, MySQL, PostgreSQL, Spring Security, JWT, Kafka, Git, GitHub, Maven, Docker, Kubernetes, AWS, JUnit, Mockito",
-    "Use keywords from the job description in your resume, such as Java, Spring, Spring Boot, Microservices, and REST APIs"
+    "Use keywords from the job description in your resume, such as Java, Spring, Spring Boot, Microservices, and REST APIs",
+    "Use keywords in the exact order as listed in the job description.",
+    "Include relevant experience in Java and React.js in a separate section.",
+    "Use keywords in context, not just as a list.",
+    "Use action verbs like 'Developed', 'Designed', 'Implemented'.",
+    "Use specific numbers and metrics to quantify achievements.",
+    "Use a clear and concise format with bullet points and section headings.",
+    "Include relevant technical skills and experience in the resume.",
+    "Include relevant technical skills and experience in your resume",
+    "Use a clear and concise format with bullet points and headings.",
+    "Use keywords from the job description in the first 2-3 lines of the resume.",
+    "Avoid using tables or images in the resume.",
+    "Use keywords from the job description in your resume",
+    "Format your resume with clear headings and bullet points",
+    "Keep your resume concise and focused on relevant experience"
   ],
   "bullet_formulas": [
     "Accomplished [X] by implementing [Y], resulting in [Z] latency reduction",
@@ -96,6 +113,15 @@
     "e.g. Developed scalable Java applications with {tech_stack} as measured by {metrics} by implementing {solution}",
     "e.g. Developed scalable data processing solutions using Spark and Scala, resulting in [X]% improvement in data processing efficiency",
     "e.g. Assessed information security controls, including design effectiveness and operating effectiveness testing, for First American Information Security controls.",
-    "e.g. Developed [X] full stack web applications as measured by [Y] by doing [Z]"
+    "e.g. Developed [X] full stack web applications as measured by [Y] by doing [Z]",
+    "e.g. Developed [X] as measured by [Y] by implementing [Z]",
+    "e.g. Designed and developed scalable ETL/ELT pipelines using AWS Glue and PySpark",
+    "e.g. Developed [X] using [Y] and [Z] to achieve [result].",
+    "e.g. Developed high-quality software solutions using Java and Spring Boot, resulting in {X} improvement in {Y} metrics.",
+    "e.g. Developed scalable Microservices-based applications using Java and Spring Boot.",
+    "e.g. Developed scalable APIs and backend services as measured by [X] by doing [Y]",
+    "e.g. Developed [X] using [Y] and [Z]",
+    "e.g. Successfully migrated [X] applications to AWS Cloud, resulting in [Y] cost savings and [Z] improved security.",
+    "e.g. Developed [X] using [Y] and [Z] to achieve [result]"
   ]
 }
