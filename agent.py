@@ -1602,9 +1602,11 @@ def compose_formal_email_body(profile, company_name, job_title, alignment_para, 
     full_name = ident['full_name']
 
     if variant_id == "variant_b":
+        exp_text = ident['total_experience']
+        comp_text = ident['current_company']
         body = f"""{greeting}
 
-I am applying for the {job_title} position. Over the past 3+ years as a Full Stack Developer at Tech Solutions Inc. and Global Software Systems, I have delivered production platforms with measurable engineering impact:
+I am applying for the {job_title} position. Over the past {exp_text} as a Full Stack Developer at {comp_text}, I have delivered production platforms with measurable engineering impact:
 • Reduced API response times by 35% and PostgreSQL query latency by 40% across millions of records.
 • Architected Spring Boot 3 microservices, React 19 frontends, Python FastAPI pipelines, and AWS (EC2, S3, RDS) deployments.
 • Core Match for Role: {skills_line} | Experience: 3+ Years | Notice Period: {notice} (Immediate Joiner).

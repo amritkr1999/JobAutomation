@@ -644,6 +644,13 @@ graph TD
   - **Dynamic Tier Selection (`HIGH`, `BALANCED`, `LIGHT`, `MINIMAL`)**: Inspects CPU cores, RAM, Apple Silicon / NVIDIA GPU VRAM, and free disk space. On CPU-only laptops (e.g., 16 GB Intel i5), automatically selects lighter local models (`llama3.2:3b` or `llama3.2:1b` if pulled), caps Ollama `num_thread` to ~50% of CPU cores so the OS never freezes, reduces `num_ctx` (2048/1536), sets aggressive `keep_alive` RAM unloading (`2m`/`60s`), scales request timeouts, and paces per-wave portal batch caps via `quota_manager.py`.
   - **Optional Cloud AI Hybrid (`ai_cloud`)**: Supports Groq, Gemini, or OpenAI-compatible endpoints as a fallback or primary (`prefer_cloud: true`) AI backend for ultra-low-spec laptops so all AI emails and JD-tailored resume summaries still run at full quality with zero local CPU/RAM overhead.
 
+| Tier | Typical Hardware Spec | Ollama Model & Context | Thread / Pacing Caps | Portal & Cold-Email Load |
+| :--- | :--- | :--- | :--- | :--- |
+| **`HIGH`** | 16 GB+ RAM with Apple Silicon Unified or Discrete GPU (`>= 4 GB` VRAM), or 24 GB+ RAM | `llama3.1:8b` (`num_ctx=4096`, `keep_alive=10m`, `60s` timeout) | ~75% CPU threads, 2s cooldown | Full batch limits (100%) |
+| **`BALANCED`** | 12–16 GB RAM CPU-only (e.g., Intel i5-8365U) or 8–12 GB Apple Silicon/GPU | `llama3.2:3b` (`num_ctx=2048`, `keep_alive=2m`, `75s` timeout) | ~50% CPU threads (max 4), 4s cooldown | 70% batch limits, sequential portals |
+| **`LIGHT`** | 8–12 GB RAM CPU-only / older dual-to-quad-core laptops | `llama3.2:1b` (`num_ctx=1536`, `keep_alive=60s`, `90s` timeout) | ~50% CPU threads (max 3), 5s cooldown | 45% batch limits, low-memory throttling |
+| **`MINIMAL`** | 4–8 GB RAM (`MIN_RAM_GB=4.0`, `MIN_CPU_CORES=2`, `MIN_FREE_DISK_GB=5.0`; `8 GB+` & `10 GB+` disk recommended) | `ai_cloud` fallback recommended (or `llama3.2:1b`, `num_ctx=1024`, `keep_alive=30s`) | 2 CPU threads max, 6s cooldown | 25% batch limits, skips local load spikes |
+
 ---
 
 ### T. Continuous Telemetry & Bottleneck Diagnostics Engine ([`system_diagnostics.py`](file:///Users/amrit/Documents/JobAutomation/system_diagnostics.py))
@@ -1430,8 +1437,16 @@ All personal, screening, credential, and portal parameters are centralized in [`
     "keep_screen_on": true
   },
   "ollama": {
+    "auto_scale": true,
     "host": "http://localhost:11434",
     "model": "llama3.1:8b"
+  },
+  "ai_cloud": {
+    "enabled": false,
+    "provider": "groq",
+    "api_key": "",
+    "model": "llama-3.1-8b-instant",
+    "prefer_cloud": false
   }
 }
 ```

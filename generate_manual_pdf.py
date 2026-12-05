@@ -311,12 +311,12 @@ def ensure_architecture_diagram(output_path="assets/architecture_diagram.png"):
         "Error-isolated phases: portal failures never block others"
     ], "NATIVE LAUNCHD", "#059669")
 
-    draw_card(1770, 615, 560, 140, "Power & Cross-Platform Utils", "power_utils.py & platform_utils.py", [
-        "macOS caffeinate -disu & Windows keep-awake",
-        "Cross-platform msvcrt/fcntl locks & UTF-8 stdio",
-        "Portable path, Chrome, Tesseract & binary resolver",
-        "Runs 100% headless or off-screen (zero desktop disruption)"
-    ], "POWER & OS", "#D97706")
+    draw_card(1770, 615, 560, 140, "Hardware, Power & OS Utils", "hardware_profiler.py & platform_utils.py", [
+        "Dynamic Tiers: HIGH / BALANCED / LIGHT / MINIMAL (4 GB+ RAM min)",
+        "Caps Ollama num_thread, num_ctx, keep_alive & ai_cloud hybrid",
+        "macOS caffeinate -disu & Windows SetThreadExecutionState",
+        "msvcrt/fcntl locks, UTF-8 stdio & portable binary resolver"
+    ], "HW & OS", "#D97706")
 
     draw_card(1770, 775, 560, 150, "State & Persistence Ledgers", "logs/ directory", [
         "Full application tracking across all portals (JSON ledgers)",
@@ -527,14 +527,14 @@ def build_manual_pdf(manual_path="SYSTEM_MANUAL.md", output_pdf="SYSTEM_MANUAL.p
         ),
         Spacer(1, 6),
         Paragraph(
-            "A centralized, autonomous job hunting, profiling, and application engine tailored for <b>Amrit Kumar</b><br/>"
-            "<font color='#CBD5E1'>Full Stack Developer: Java 21, Spring Boot 3, Microservices, React 19, Python FastAPI, PostgreSQL, AWS</font>",
+            "A cross-platform, hardware-adaptive job hunting, AI resume tailoring, and autonomous outreach engine driven by <b>config.json</b> &amp; <b>master_resume.json</b><br/>"
+            "<font color='#CBD5E1'>Multi-User Dynamic Identity &bull; Local Ollama / Hybrid Cloud AI &bull; 1-Page ATS PDF Engine &bull; macOS, Windows &amp; Linux</font>",
             ParagraphStyle('BannerSub', fontName='Arial', fontSize=8.5, leading=12.5, textColor=colors.HexColor('#E2E8F0'))
         ),
         Spacer(1, 8),
         Paragraph(
             "<font color='#38BDF8'><b>Core Portal Coverage:</b></font> Naukri.com &bull; Instahyre &bull; LinkedIn &bull; Indeed India &bull; Shine.com &bull; Wellfound &bull; Jobgether &bull; Foundit &bull; Cold Email OCR Pipeline<br/>"
-            "<font color='#38BDF8'><b>Autonomous Architecture:</b></font> macOS <font face='CourierNew'>launchd</font> / Windows Task Scheduler &bull; Cross-Platform Keep-Awake (<font face='CourierNew'>power_utils.py</font>) &bull; Dynamic ATS Resume Engine",
+            "<font color='#38BDF8'><b>Autonomous Architecture:</b></font> Dynamic Hardware Tiers (<font face='CourierNew'>HIGH/BALANCED/LIGHT/MINIMAL</font>) &bull; Cross-Platform (<font face='CourierNew'>platform_utils.py</font>) &bull; Keep-Awake (<font face='CourierNew'>power_utils.py</font>)",
             ParagraphStyle('BannerTags', fontName='Arial', fontSize=7.2, leading=10.5, textColor=colors.HexColor('#94A3B8'))
         )
     ]
@@ -553,24 +553,24 @@ def build_manual_pdf(manual_path="SYSTEM_MANUAL.md", output_pdf="SYSTEM_MANUAL.p
 
     # Candidate Profile & System Metrics Card
     cand_col1 = [
-        Paragraph("<b>CANDIDATE SPECIFICATION</b>", ParagraphStyle('H', fontName='Arial-Bold', fontSize=8, leading=10, textColor=colors.HexColor('#1E3A8A'))),
+        Paragraph("<b>DYNAMIC PROFILE &amp; HARDWARE SPEC</b>", ParagraphStyle('H', fontName='Arial-Bold', fontSize=8, leading=10, textColor=colors.HexColor('#1E3A8A'))),
         Spacer(1, 4),
-        Paragraph("&bull; <b>Candidate:</b> Amrit Kumar (Bangalore, India)", style_td),
-        Paragraph("&bull; <b>Primary Stack:</b> Java 21, Spring Boot 3, Microservices", style_td),
-        Paragraph("&bull; <b>Secondary:</b> React 19, Python FastAPI, PostgreSQL, AWS", style_td),
-        Paragraph("&bull; <b>Experience:</b> 3.5 Years Total (3.0 Years Relevant)", style_td),
-        Paragraph("&bull; <b>Notice Period:</b> 7 Days (Immediate Joiner)", style_td),
-        Paragraph("&bull; <b>Compensation:</b> Current 12 LPA &bull; Expected 15 LPA", style_td),
+        Paragraph("&bull; <b>Candidate Identity:</b> Dynamic via <font face='CourierNew'>config.json</font> &amp; <font face='CourierNew'>setup_wizard.py</font>", style_td),
+        Paragraph("&bull; <b>Resume Store:</b> Dynamic <font face='CourierNew'>data/master_resume.json</font> + AI Tailoring", style_td),
+        Paragraph("&bull; <b>Minimum Hardware:</b> 4 GB RAM, 2+ CPU Threads, 5 GB Disk", style_td),
+        Paragraph("&bull; <b>Recommended Spec:</b> 8–16 GB+ RAM, 4+ Cores, 10 GB+ Free Disk", style_td),
+        Paragraph("&bull; <b>Hardware Tiers:</b> Auto <font face='CourierNew'>HIGH / BALANCED / LIGHT / MINIMAL</font>", style_td),
+        Paragraph("&bull; <b>AI Routing:</b> Local Ollama thread-capped + optional <font face='CourierNew'>ai_cloud</font>", style_td),
     ]
     cand_col2 = [
         Paragraph("<b>SYSTEM OPERATING METRICS</b>", ParagraphStyle('H', fontName='Arial-Bold', fontSize=8, leading=10, textColor=colors.HexColor('#1E3A8A'))),
         Spacer(1, 4),
-        Paragraph("&bull; <b>Daily Apply Capacity:</b> 460+ across 8 job portals", style_td),
+        Paragraph("&bull; <b>Daily Apply Capacity:</b> 460+ (auto-scaled per hardware tier)", style_td),
         Paragraph("&bull; <b>LinkedIn Harvester:</b> 100+ Recruiter Posts Mined / day", style_td),
         Paragraph("&bull; <b>LinkedIn Outreach:</b> 12 invites/day (Safe 80/wk cap)", style_td),
-        Paragraph("&bull; <b>Cold Email Cadence:</b> Every 5 mins via macOS daemon", style_td),
-        Paragraph("&bull; <b>Multi-Portal Schedule:</b> 09:00 AM &amp; 03:00 PM IST daily", style_td),
-        Paragraph("&bull; <b>Power Control:</b> <font face='CourierNew'>caffeinate</font> / Windows keep-awake", style_td),
+        Paragraph("&bull; <b>Cold Email Cadence:</b> Every 5 mins via daemon / Task Scheduler", style_td),
+        Paragraph("&bull; <b>Multi-Portal Schedule:</b> 09:00 AM &amp; 03:00 PM daily", style_td),
+        Paragraph("&bull; <b>OS &amp; Power Control:</b> macOS, Windows &amp; Linux (<font face='CourierNew'>platform_utils.py</font>)", style_td),
     ]
     spec_table = Table([[cand_col1, cand_col2]], colWidths=[261, 262])
     spec_table.setStyle(TableStyle([
