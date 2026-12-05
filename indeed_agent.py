@@ -392,9 +392,10 @@ def solve_indeed_application_modal(apply_page, config):
                 return True
 
         # 2. Check for Resume selection step
+        cand_first_up = platform_utils.get_candidate_identity(config)["first_name"].upper()
         resume_radio = target.locator(
             "input[type='radio'][name*='resume' i], div[data-testid*='resume'] input[type='radio'], "
-            "label:has-text('Resume'), label:has-text('AMRIT')"
+            f"label:has-text('Resume'), label:has-text('{cand_first_up}')"
         ).first
         if resume_radio.count() > 0 and resume_radio.is_visible(timeout=600):
             try:

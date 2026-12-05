@@ -186,13 +186,14 @@ def compile_pdf_resume(resume_data, output_path, single_page=True, compact_level
     story = []
 
     # 1. Header (Name + Adaptive Subtitle + Contact Links)
-    full_name = (p_info.get("full_name") or "Amrit Kumar").upper()
+    ident = platform_utils.get_candidate_identity(p_info)
+    full_name = ident["full_name"].upper()
     subtitle = resume_data.get("subtitle") or build_adaptive_subtitle(p_info.get("default_title", "Full Stack Developer"))
-    location = p_info.get('location') or p_info.get('current_location') or 'Bengaluru, India'
-    email_addr = p_info.get('email') or 'amrit.399.ak@gmail.com'
-    phone = p_info.get('phone') or '+91-8789498334'
-    linkedin_url = p_info.get('linkedin') or 'https://linkedin.com/in/AmritKumar'
-    github_url = p_info.get('github') or 'https://github.com/amritkr1999'
+    location = ident["location"]
+    email_addr = ident["email"]
+    phone = ident["phone"]
+    linkedin_url = ident["linkedin"] or 'https://linkedin.com/in/yourprofile'
+    github_url = ident["github"] or 'https://github.com/yourusername'
 
     linkedin_display = linkedin_url.replace('https://www.', '').replace('https://', '').rstrip('/')
     github_display = github_url.replace('https://www.', '').replace('https://', '').rstrip('/')

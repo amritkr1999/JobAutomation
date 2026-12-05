@@ -5,11 +5,13 @@ Keeps macOS behavior identical while enabling native Windows and Linux support.
 """
 
 import os
+import re
 import sys
+import json
 import shutil
 import tempfile
 import subprocess
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 
 IS_WINDOWS = sys.platform.startswith("win")
 IS_MACOS = sys.platform == "darwin"
@@ -260,3 +262,80 @@ def reveal_file_in_os(file_path: str) -> bool:
         return True
     except Exception:
         return False
+
+
+def load_runtime_config(base_dir: Optional[str] = None) -> Dict[str, Any]:
+    """Load config.json from the repository root if available."""
+    cfg_path = os.path.join(base_dir or get_base_dir(), "config.json")
+    if os.path.exists(cfg_path):
+        try:
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                return data if isinstance(data, dict) else {}
+        except Exception:
+            pass
+    return {}
+
+
+def get_candidate_profile(config_or_profile: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Extract candidate profile dict from a config dict, profile dict, or config.json."""
+    if isinstance(config_or_profile, dict):
+        if "profile" in config_or_profile and isinstance(config_or_profile["profile"], dict):
+            return config_or_profile["profile"]
+        if any(k in config_or_profile for k in ("full_name", "email", "phone", "linkedin", "github")):
+            return config_or_profile
+    return load_runtime_config().get("profile", {})
+
+
+def get_candidate_identity(config_or_profile: Optional[Dict[str, Any]] = None) -> Dict[str, str]:
+    """Return normalized candidate identity fields from config.json with safe generic fallbacks."""
+    cfg = config_or_profile if isinstance(config_or_profile, dict) and "profile" in config_or_profile else load_runtime_config()
+    prof = get_candidate_profile(config_or_profile)
+    email_cfg = cfg.get("email", {}) if isinstance(cfg, dict) else {}
+
+    full_name = (prof.get("full_name") or email_cfg.get("sender_name") or "Candidate").strip()
+    parts = full_name.split()
+    first_name = parts[0] if parts else "Candidate"
+    last_name = parts[-1] if len(parts) > 1 else ""
+
+    return {
+        "full_name": full_name,
+        "first_name": first_name,
+        "last_name": last_name,
+        "email": (prof.get("email") or email_cfg.get("sender_email") or "candidate@example.com").strip(),
+        "phone": (prof.get("phone") or "+91-9876543210").strip(),
+        "location": (prof.get("current_location") or prof.get("location") or "Bengaluru, India").strip(),
+        "current_company": (prof.get("current_company") or "Current Organization").strip(),
+        "total_experience": str(prof.get("total_experience") or prof.get("total_exp") or "3+ Years").strip(),
+        "relevant_experience": str(prof.get("relevant_experience") or prof.get("relevant_exp") or "3+ Years").strip(),
+        "notice_period": str(prof.get("notice_period") or "15 days").strip(),
+        "linkedin": (prof.get("linkedin") or "").strip(),
+        "github": (prof.get("github") or "").strip(),
+        "tech_stack": (prof.get("tech_stack") or "Java, Spring Boot, React, Python, PostgreSQL, AWS").strip(),
+        "slug": get_candidate_slug(prof),
+    }
+
+
+def get_candidate_slug(config_or_profile: Optional[Dict[str, Any]] = None) -> str:
+    """Return an uppercase filesystem-safe candidate name prefix (e.g. 'AMRIT_KUMAR' or 'ALEX_MERCER')."""
+    prof = get_candidate_profile(config_or_profile)
+    full_name = (prof.get("full_name") or "").strip()
+    if not full_name:
+        return "CANDIDATE"
+    slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", full_name).strip("_").upper()
+    return slug or "CANDIDATE"
+
+
+def get_candidate_resume_filename(config_or_profile: Optional[Dict[str, Any]] = None, company: Optional[str] = None) -> str:
+    """Build candidate-specific PDF resume filename using config profile name."""
+    slug = get_candidate_slug(config_or_profile)
+    if company:
+        clean_co = re.sub(r"[^a-zA-Z0-9_-]", "_", company.strip()).strip("_")
+        if clean_co:
+            return f"{slug}_{clean_co}_Resume.pdf"
+    return f"{slug}_Resume.pdf"
+
+
+def get_candidate_cover_letter_filename(config_or_profile: Optional[Dict[str, Any]] = None) -> str:
+    """Build candidate-specific cover letter PDF filename using config profile name."""
+    return f"{get_candidate_slug(config_or_profile)}_COVER_LETTER.pdf"

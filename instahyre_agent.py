@@ -425,9 +425,10 @@ def run_instahyre_auto_apply(context, page, config, ledger, logs_dir, max_applie
     daily_limit = int(insta_cfg.get('daily_apply_limit', 100))
     run_limit = int(insta_cfg.get('apply_limit_per_run', 50))
     session_limit = int(max_applies_override) if max_applies_override is not None else run_limit
+    ident = platform_utils.get_candidate_identity(config)
     default_note = search_cfg.get(
         'default_cover_note',
-        "Hi, I am Amrit Kumar, a Full Stack Developer with 3+ years of experience building scalable applications using Java 21, Spring Boot 3, Microservices, React 19, Python FastAPI, PostgreSQL, and AWS. Immediate joiner (7 days notice period)."
+        f"Hi, I am {ident['full_name']}, a Full Stack Developer with {ident['total_experience']} of experience building scalable applications using {ident['tech_stack']}. Notice period: {ident['notice_period']}."
     )
 
     applies_today = count_applies_today(ledger)

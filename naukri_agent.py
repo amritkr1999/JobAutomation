@@ -93,7 +93,7 @@ def ensure_master_resume_pdf(config):
     paths = config.get('paths', {})
     output_dir = platform_utils.resolve_path(paths.get('output'), 'output', BASE_DIR)
     os.makedirs(output_dir, exist_ok=True)
-    master_pdf_path = os.path.join(output_dir, 'AMRIT_KUMAR_Resume.pdf')
+    master_pdf_path = os.path.join(output_dir, platform_utils.get_candidate_resume_filename(config))
 
     profile = config.get('profile', {})
     master_jd_info = {
@@ -546,17 +546,19 @@ def resolve_chatbot_answer(question_text, options, config):
 
     # 8. Ollama Fallback for custom open-ended or multiple-choice questions
     try:
+        ident = platform_utils.get_candidate_identity(config)
+        qa_b = config.get('naukri', {}).get('qa_bank', {})
         opts_str = f"Available Options: {options}\n" if options else "Input Type: Short Text / Number\n"
-        prompt = f"""You are answering a job application screening chatbot question on behalf of candidate Amrit Kumar.
+        prompt = f"""You are answering a job application screening chatbot question on behalf of candidate {ident['full_name']}.
 Candidate Profile:
-- Role: Java Full Stack Developer (3.5 years total experience, 3 years relevant experience)
-- Skills: Java 21, Spring Boot 3, Microservices, Hibernate, JPA, React 19, TypeScript, Python FastAPI, PostgreSQL, MySQL, MongoDB, Redis, AWS, Docker, Kafka, Git (2-3 years experience in all)
-- Current CTC: 12 LPA (1200000 INR)
-- Expected CTC: 15 LPA (1500000 INR)
-- Notice Period: 7 days (Immediate joiner)
-- Date of Birth (DOB): 12 June 1999 (12/06/1999)
-- Education: B.Tech Computer Science (2023), 8.2 CGPA
-- Willing to relocate / work in office / hybrid / shifts: Yes
+- Role: Software Engineer ({ident['total_experience']} total experience, {ident['relevant_experience']} relevant experience)
+- Skills: {ident['tech_stack']}
+- Current CTC: {qa_b.get('current_ctc_lpa', '12')} LPA
+- Expected CTC: {qa_b.get('expected_ctc_lpa', '15')} LPA
+- Notice Period: {ident['notice_period']}
+- Date of Birth (DOB): {qa_b.get('date_of_birth_text', '')} ({qa_b.get('date_of_birth', '')})
+- Current Employer: {ident['current_company']}
+- Location: {ident['location']} (Willing to relocate / work hybrid / shifts: Yes)
 
 Question: "{question_text}"
 {opts_str}

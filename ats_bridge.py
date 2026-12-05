@@ -474,8 +474,7 @@ def resolve_tailored_resume_for_ats(config: dict, company: str = "", job_title: 
         output_dir = platform_utils.resolve_path(paths.get("output"), "output", BASE_DIR)
         os.makedirs(output_dir, exist_ok=True)
 
-        clean_co = re.sub(r'[^a-zA-Z0-9_-]', '_', (company or "OPPORTUNITY").strip()).strip('_')
-        tailored_pdf_path = os.path.join(output_dir, f"AMRIT_KUMAR_{clean_co}.pdf")
+        tailored_pdf_path = os.path.join(output_dir, platform_utils.get_candidate_resume_filename(config, company=company or "OPPORTUNITY"))
 
         clean_role = job_title.strip() if job_title else "Full Stack Developer"
         role_lower = clean_role.lower()

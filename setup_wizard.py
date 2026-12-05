@@ -103,18 +103,31 @@ def initialize_configurations():
     else:
         print("✅ Existing data/master_resume.json detected.")
 
+    template_pairs = [
+        ("resume_template.txt", "resume_template.example.txt"),
+        ("cover_letter_template.txt", "cover_letter_template.example.txt"),
+    ]
+    for target_name, example_name in template_pairs:
+        target_path = BASE_DIR / "templates" / target_name
+        example_path = BASE_DIR / "templates" / example_name
+        if not target_path.exists() and example_path.exists():
+            shutil.copy(example_path, target_path)
+            print(f"✅ Created templates/{target_name} from template.")
+
 def final_summary():
     print_header("Setup Complete!")
     print("""
 Your JobAutomation engine is ready.
 
 Next steps:
-1. Edit config.json to customize your target roles, locations, and email settings.
-2. Edit data/master_resume.json to include your career experience.
-3. Start the dashboard or run tests:
-   • Launch Web Dashboard:   python3 dashboard.py
-   • Run Unified CLI:        python3 run_all.py --status
-   • Dry-Run Application:    python3 run_all.py --dry-run
+1. Edit config.json to customize your personal profile, target roles, locations, and email/Telegram credentials.
+2. Edit data/master_resume.json to include your career experience and skills.
+3. Authenticate portal browser sessions once:
+   • Login all portals:      python run_all.py --login-all
+4. Start the dashboard or run checks:
+   • Launch Web Dashboard:   python dashboard.py --open
+   • Run Unified CLI:        python run_all.py --status
+   • Dry-Run Application:    python run_all.py --dry-run
 """)
 
 if __name__ == "__main__":

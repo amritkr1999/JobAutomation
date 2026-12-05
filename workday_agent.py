@@ -460,8 +460,9 @@ def answer_workday_screening_field(label_text, config, available_options=None):
         return "LinkedIn"
 
     # 7. Consent / Terms
+    ident = platform_utils.get_candidate_identity(config)
     if any(k in text for k in ("consent", "agree", "acknowledge", "terms", "signature")):
-        return profile.get("full_name", "Amrit Kumar") if "signature" in text else "Yes"
+        return ident["full_name"] if "signature" in text else "Yes"
 
     # 8. Complex / Behavioral Fallback: Query Local AI (Ollama)
     llm_ans = ai_question_solver.query_ai_for_answer(label_text, options=available_options, config=config)
@@ -508,12 +509,12 @@ def fill_workday_current_step(page, config, resume_pdf_path):
     qa = config.get("naukri", {}).get("qa_bank", {})
     wd_cfg = config.get("workday", {})
 
-    full_name = profile.get("full_name", "Amrit Kumar").strip()
-    name_parts = full_name.split(maxsplit=1)
-    first_name = name_parts[0] if name_parts else "Amrit"
-    last_name = name_parts[1] if len(name_parts) > 1 else "Kumar"
-    email_addr = profile.get("email", "candidate@example.com")
-    phone_num = profile.get("phone", "+91-9876543210").replace("+91-", "").replace("-", "").strip()
+    ident = platform_utils.get_candidate_identity(config)
+    full_name = ident["full_name"]
+    first_name = ident["first_name"]
+    last_name = ident["last_name"] or ident["first_name"]
+    email_addr = ident["email"]
+    phone_num = ident["phone"].replace("+91-", "").replace("-", "").strip()
     city_val = "Bengaluru"
     postal_val = wd_cfg.get("postal_code", "560001")
 

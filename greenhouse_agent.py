@@ -367,10 +367,11 @@ def answer_custom_question(label_text, config, available_options=None):
             return profile.get("current_location", "Bengaluru, India")
 
     # 1. LinkedIn & Social URLs
+    ident = platform_utils.get_candidate_identity(config)
     if "linkedin" in text:
-        return profile.get("linkedin", "https://linkedin.com/in/AmritKumar")
+        return ident["linkedin"] or "https://linkedin.com/in/yourprofile"
     if any(k in text for k in ("github", "git hub", "repository", "portfolio", "personal website", "website")):
-        return profile.get("github", "https://github.com/amritkr1999")
+        return ident["github"] or "https://github.com/yourusername"
 
     # 2. Current / Past Company
     if any(k in text for k in ("current company", "most recent company", "recent company", "name of your current", "current employer", "present organization")):
@@ -541,13 +542,13 @@ def solve_greenhouse_form(page, target, config, resume_pdf_path, dry_run=False):
     profile = config.get("profile", {})
     qa = config.get("naukri", {}).get("qa_bank", {})
 
-    full_name = profile.get("full_name", "Amrit Kumar").strip()
-    name_parts = full_name.split(maxsplit=1)
-    first_name = name_parts[0] if name_parts else "Amrit"
-    last_name = name_parts[1] if len(name_parts) > 1 else "Kumar"
-    email_addr = profile.get("email", "candidate@example.com")
-    phone_num = profile.get("phone", "+91-9876543210")
-    loc_val = profile.get("current_location", "Bengaluru, India")
+    ident = platform_utils.get_candidate_identity(config)
+    full_name = ident["full_name"]
+    first_name = ident["first_name"]
+    last_name = ident["last_name"] or ident["first_name"]
+    email_addr = ident["email"]
+    phone_num = ident["phone"]
+    loc_val = ident["location"]
 
     contact_mapping = [
         ("#first_name, input[name*='first_name' i]", first_name),
@@ -610,7 +611,7 @@ def solve_greenhouse_form(page, target, config, resume_pdf_path, dry_run=False):
     if config.get("greenhouse", {}).get("attach_cover_letter", False):
         cl_path = os.path.join(
             platform_utils.resolve_path(config.get("paths", {}).get("output"), "output", BASE_DIR),
-            "AMRIT_KUMAR_COVER_LETTER.pdf"
+            platform_utils.get_candidate_cover_letter_filename(config)
         )
         if os.path.exists(cl_path):
             try:

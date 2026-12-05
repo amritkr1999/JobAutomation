@@ -71,15 +71,16 @@ def save_drafts(drafts_data: dict) -> bool:
 def query_ollama_draft(prompt: str, config: dict = None) -> str:
     """Attempt to draft reply using local Ollama instance."""
     config = config or load_config()
+    ident = platform_utils.get_candidate_identity(config)
     host = config.get('ollama', {}).get('host', 'http://localhost:11434')
     model = config.get('ollama', {}).get('model', 'llama3.1:8b')
     url = f"{host.rstrip('/')}/api/generate"
 
     system_prompt = (
-        "You are Amrit Kumar, an experienced Full Stack Software Engineer (3.5 YOE: Java 21, Spring Boot 3, React 19, "
-        "FastAPI, AWS). You are replying to an HR/technical recruiter. Write a courteous, professional, concise, "
+        f"You are {ident['full_name']}, an experienced Software Engineer ({ident['total_experience']}: {ident['tech_stack']}). "
+        "You are replying to an HR/technical recruiter. Write a courteous, professional, concise, "
         "and action-oriented email reply. Do NOT include markdown code blocks, placeholders like [Your Name], or robotic pleasantries. "
-        "Sign off as 'Amrit Kumar' followed by contact info: Mobile, Email, LinkedIn, and GitHub profile."
+        f"Sign off as '{ident['full_name']}' followed by contact info: Mobile, Email, LinkedIn, and GitHub profile."
     )
 
     try:
@@ -115,17 +116,18 @@ def draft_response_content(intent: str, recruiter_name: str, company: str, role:
         "Monday to Friday, 3:00 PM – 6:00 PM IST"
     ])
     slots_formatted = "\n".join([f"• {s}" for s in slots])
-    phone = copilot_cfg.get("default_phone", profile.get("phone", "+91-8789498334"))
-    email_addr = profile.get("email", "amrit.399.ak@gmail.com")
-    linkedin = profile.get("linkedin", "https://linkedin.com/in/AmritKumar")
-    github = profile.get("github", "https://github.com/amritkr1999")
-    notice = copilot_cfg.get("notice_period", profile.get("notice_period", "7 days (Immediate Joiner)"))
+    ident = platform_utils.get_candidate_identity(config)
+    phone = copilot_cfg.get("default_phone", ident["phone"])
+    email_addr = ident["email"]
+    linkedin = ident["linkedin"] or "https://linkedin.com/in/yourprofile"
+    github = ident["github"] or "https://github.com/yourusername"
+    notice = copilot_cfg.get("notice_period", ident["notice_period"])
     current_ctc = qa_cfg.get("current_ctc_lpa", "12") + " LPA"
     expected_ctc = qa_cfg.get("expected_ctc_lpa", "15") + " LPA"
 
     signature = (
         f"Best regards,\n"
-        f"Amrit Kumar\n"
+        f"{ident['full_name']}\n"
         f"Mobile: {phone} | Email: {email_addr}\n"
         f"LinkedIn: {linkedin} | GitHub: {github}"
     )
@@ -138,13 +140,13 @@ Role: {role_name}
 Recruiter Intent: {intent}
 Applied Link Proof: {applied_links_summary}
 Candidate Facts:
-- Candidate Name: Amrit Kumar
-- Role: Full Stack Software Engineer (3.5 YOE: Java 21, Spring Boot 3, Microservices, React 19, Python FastAPI, PostgreSQL, AWS)
-- Current Company: {profile.get("current_company", "Ishavx Technology")}
+- Candidate Name: {ident['full_name']}
+- Role: Software Engineer ({ident['total_experience']}: {ident['tech_stack']})
+- Current Company: {ident['current_company']}
 - Current CTC: {current_ctc}
 - Expected CTC: {expected_ctc}
 - Notice Period: {notice}
-- Location: Bengaluru, India (Open to Remote / Relocation / Hybrid)
+- Location: {ident['location']} (Open to Remote / Relocation / Hybrid)
 - Phone: {phone}
 - Email: {email_addr}
 - LinkedIn: {linkedin}
@@ -158,12 +160,12 @@ Instructions:
 2. Be direct, courteous, professional, and concise. No generic pleasantries.
 3. Sign off as:
 Best regards,
-Amrit Kumar
+{ident['full_name']}
 Mobile: {phone} | Email: {email_addr}
 LinkedIn: {linkedin} | GitHub: {github}
 """
     ai_draft = query_ollama_draft(prompt, config)
-    if ai_draft and len(ai_draft) > 60 and "Amrit" in ai_draft:
+    if ai_draft and len(ai_draft) > 60 and (ident["first_name"] in ai_draft or "Best regards" in ai_draft or "Regards" in ai_draft):
         return ai_draft
 
     # Deterministic high-converting template fallbacks
@@ -254,7 +256,7 @@ def send_email_reply(to_email: str, subject: str, body_text: str,
     app_password = email_cfg.get("sender_app_password")
     smtp_server = email_cfg.get("smtp_server", "smtp.gmail.com")
     smtp_port = int(email_cfg.get("smtp_port", 587))
-    sender_name = email_cfg.get("sender_name", "Amrit Kumar")
+    sender_name = email_cfg.get("sender_name") or platform_utils.get_candidate_identity(config)["full_name"]
 
     if not sender_email or not app_password or app_password == "YOUR_GMAIL_APP_PASSWORD":
         logging.error("[ReplyAgent] SMTP credentials missing in config.json.")

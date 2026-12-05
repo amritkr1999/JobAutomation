@@ -761,7 +761,7 @@ WEB_HTML_TEMPLATE = """<!DOCTYPE html>
               Live Autonomous
             </span>
           </div>
-          <p class="text-xs text-slate-500 font-medium">Amrit Kumar &bull; Full Stack AI &amp; Cloud Engine</p>
+          <p class="text-xs text-slate-500 font-medium">Autonomous Multi-Portal AI &amp; Cloud Engine</p>
         </div>
       </div>
 

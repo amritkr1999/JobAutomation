@@ -88,9 +88,11 @@ def clean_ocr_noise(text):
     """Strip LinkedIn Promoted sidebar ads, browser chrome, and footer noise from OCR text."""
     if not text:
         return ""
-    # Remove multi-line LinkedIn Promoted sidebar ad block ("AMRIT, explore relevant opportunities with <Company>")
+    # Remove multi-line LinkedIn Promoted sidebar ad block ("<FIRSTNAME>, explore relevant opportunities with <Company>")
+    first_tok = re.escape(platform_utils.get_candidate_identity().get("first_name", ""))
+    name_prefix = f"(?:{first_tok}\\s*,?\\s*|[A-Za-z]+\\s*,\\s*)?" if first_tok else "(?:[A-Za-z]+\\s*,\\s*)?"
     text = re.sub(
-        r'(?i)(?:AMRIT\s*,?\s*)?explore\s+relevant\s+opportunities\s+with\s+[^\n]+(?:\n+Get\s+the\s+latest\s+jobs\s+and\s+industry\s+news)?',
+        rf'(?i){name_prefix}explore\s+relevant\s+opportunities\s+with\s+[^\n]+(?:\n+Get\s+the\s+latest\s+jobs\s+and\s+industry\s+news)?',
         '',
         text
     )
@@ -503,9 +505,12 @@ def extract_recruiter_first_name(raw_recruiter_name="", recipient_email="", comp
         if parts:
             candidate = parts[0].capitalize()
             candidate_low = candidate.lower()
+            ident = platform_utils.get_candidate_identity()
+            own_names = {ident["first_name"].lower(), ident["last_name"].lower()} - {""}
             if (
                 candidate_low not in GENERIC_ROLE_MAILBOXES
-                and candidate_low not in {'amrit', 'kumar', 'unknown', 'confidential', 'recruiter', 'hiring', 'opportunity', 'developer', 'engineer'}
+                and candidate_low not in own_names
+                and candidate_low not in {'unknown', 'confidential', 'recruiter', 'hiring', 'opportunity', 'developer', 'engineer'}
             ):
                 raw_name_clean = candidate
 
@@ -731,8 +736,9 @@ def validate_and_refine_llm_text(config, text, text_type, jd_info, fallback_text
         return cleaned
 
     logging.info(f"[Quality Gate] Regenerating {text_type} ({reason})...")
+    ident = platform_utils.get_candidate_identity(config)
     repair_prompt = f"""
-Rewrite the following {text_type} for Amrit Kumar (Full Stack Developer, 3.5+ YOE in Java 21, Spring Boot 3, Microservices, React 19, Python FastAPI, PostgreSQL, AWS).
+Rewrite the following {text_type} for {ident['full_name']} (Software Engineer, {ident['total_experience']} in {ident['tech_stack']}).
 Target Role: {jd_info.get('job_title')}
 Target Technical Skills: {', '.join(jd_info.get('key_requirements', []))}
 
@@ -765,10 +771,11 @@ def generate_tailored_paragraph(config, jd_info, jd_text):
             if formatted_ex:
                 few_shot_block = "\nHigh-Performing Reference Examples:\n" + "\n\n".join(formatted_ex) + "\n"
 
+    ident = platform_utils.get_candidate_identity(config)
     prompt = f"""
-Candidate: Amrit Kumar (Full Stack Developer, 3+ years experience).
-Core Tech: Java 21, Spring Boot 3, Hibernate/JPA, Microservices Architecture, React 19, Python FastAPI, PostgreSQL, Docker, AWS, Kafka.
-Key Achievements: Reduced server response times by 35% & DB query latency by 40%, built ABDM-compliant health platforms (Medplat, AROG), B2B procurement platform (VendorInfra), and AI SaaS platform (EasyNaukri).
+Candidate: {ident['full_name']} (Software Engineer, {ident['total_experience']} experience).
+Core Tech: {ident['tech_stack']}.
+Key Achievements: Reduced server response times by 35% & DB query latency by 40%, built scalable enterprise platforms and high-throughput microservices.
 {few_shot_block}
 Target Job:
 Company: {company_display}
@@ -854,7 +861,7 @@ def render_pdf_document(output_pdf_path, title, header_info, sections):
 
     story = []
     
-    story.append(Paragraph(header_info.get('name', 'Amrit Kumar'), name_style))
+    story.append(Paragraph(header_info.get('name') or platform_utils.get_candidate_identity().get('full_name', 'Candidate'), name_style))
     story.append(Spacer(1, 4))
     story.append(Paragraph(header_info.get('subtitle', ''), subtitle_style))
     story.append(Paragraph(header_info.get('contact', ''), subtitle_style))
@@ -936,16 +943,17 @@ def generate_tailored_resume_summary(config, jd_info, jd_text):
             if formatted_ex:
                 few_shot_block = "\nHigh-Performing Reference Summaries:\n" + "\n\n".join(formatted_ex) + "\n"
 
+    ident = platform_utils.get_candidate_identity(config)
     prompt = f"""
-Candidate: Amrit Kumar (Full Stack Developer, 3.5+ years experience).
-Core Tech: Java 21, Spring Boot 3, Hibernate/JPA, Microservices Architecture, React 19, Python FastAPI, PostgreSQL, Docker, AWS, Kafka.
-Key Metrics: Reduced server response times by 35%, reduced DB query latency by 40%, and improved skill-matching query performance by 65%.
+Candidate: {ident['full_name']} (Software Engineer, {ident['total_experience']} experience).
+Core Tech: {ident['tech_stack']}.
+Key Metrics: Reduced server response times by 35%, reduced DB query latency by 40%, and improved database query performance by 65%.
 {few_shot_block}
 Target Job Info:
 Role: {jd_info.get('job_title')}
 Key Technical Requirements: {', '.join(jd_info.get('key_requirements', []))}
 
-Write a 2-3 sentence tailored Professional Summary for Amrit's resume that directly aligns his technical expertise and quantified achievements with these requirements.
+Write a 2-3 sentence tailored Professional Summary for the candidate's resume that directly aligns their technical expertise and quantified achievements with these requirements.
 STRICT RULES:
 - Focus strictly on software engineering, architecture, and technical skills. NEVER mention CTC, salary, notice period, or the target company's name in the resume summary.
 - Say "improving query performance" or "reducing query latency", NEVER "reducing query speeds".
@@ -1258,34 +1266,35 @@ def create_tailored_pdf_cover_letter(output_path, profile, jd_info, alignment_pa
     salutation = f"Dear {recruiter_name}," if recruiter_name else "Dear Hiring Manager,"
 
     # Select dynamic project highlight based on JD requirements
-    curr_company = (profile or {}).get('current_company', 'Ishavx Technology')
+    ident = platform_utils.get_candidate_identity(profile)
+    curr_company = ident['current_company']
     reqs_lower = " ".join(jd_info.get('key_requirements', [])).lower()
     if any(k in reqs_lower for k in ['python', 'fastapi', 'ai', 'llm']):
         project_highlight = (
-            f"In addition to my enterprise work at {curr_company} and Argusoft, I architected <b>Auto Apply Pro (EasyNaukri)</b>—a multi-tier platform "
-            "combining a Spring Boot 3 REST backend, an asynchronous Python FastAPI AI pipeline, and a React 19 frontend, improving database query performance by 65%."
+            f"In addition to my enterprise work at {curr_company}, I architected scalable backend services and asynchronous Python FastAPI AI pipelines, "
+            "improving database query performance by 65%."
         )
     elif any(k in reqs_lower for k in ['react', 'frontend', 'full stack', 'fullstack', 'aws']):
         project_highlight = (
-            f"In my recent roles at {curr_company} and Argusoft, I spearheaded <b>VendorInfra</b> (a B2B procurement platform built with Spring Boot 3, "
-            "React 19, TypeScript, PostgreSQL, and AWS EC2/RDS/S3) and scaled <b>Medplat</b> (a national health data platform serving millions of records), cutting API response times by 35% and query latency by 40%."
+            f"In my recent role at {curr_company}, I delivered full-stack cloud platforms built with Spring Boot 3, "
+            "React 19, TypeScript, PostgreSQL, and AWS (EC2, RDS, S3), cutting API response times by 35% and query latency by 40%."
         )
     else:
         project_highlight = (
-            f"In my recent engineering roles at {curr_company} and Argusoft, I specialized in architecting high-throughput Spring Boot 3 microservices, "
-            "RESTful APIs, and relational database schemas (PostgreSQL, MySQL) for national-scale platforms like <b>Medplat</b> and <b>VendorInfra</b>—reducing server response times by 35% and query latency by 40%."
+            f"In my recent engineering role at {curr_company}, I specialized in architecting high-throughput microservices, "
+            "RESTful APIs, and relational database schemas (PostgreSQL, MySQL), reducing server response times by 35% and query latency by 40%."
         )
 
-    email_addr = profile.get('email', 'amrit.399.ak@gmail.com')
-    linkedin_url = profile.get('linkedin', 'https://linkedin.com/in/AmritKumar')
-    github_url = profile.get('github', 'https://github.com/amritkr1999')
+    email_addr = ident['email']
+    linkedin_url = ident['linkedin'] or 'https://linkedin.com/in/yourprofile'
+    github_url = ident['github'] or 'https://github.com/yourusername'
 
     story = []
-    story.append(Paragraph(profile.get("full_name", "AMRIT KUMAR").upper(), name_style))
+    story.append(Paragraph(ident["full_name"].upper(), name_style))
     story.append(Spacer(1, 2))
     story.append(Paragraph(build_adaptive_subtitle(jd_info), subtitle_style))
     story.append(Paragraph(
-        f"Mobile: {profile.get('phone')} | Email: <a href=\"mailto:{email_addr}\" color=\"#1A2B4C\">{email_addr}</a> | Notice Period: {profile.get('notice_period', '7 days')}",
+        f"Mobile: {ident['phone']} | Email: <a href=\"mailto:{email_addr}\" color=\"#1A2B4C\">{email_addr}</a> | Notice Period: {ident['notice_period']}",
         contact_style
     ))
     story.append(Paragraph(
@@ -1297,13 +1306,12 @@ def create_tailored_pdf_cover_letter(output_path, profile, jd_info, alignment_pa
 
     story.append(Paragraph(f"<b>Date:</b> {date_str}", body_style))
     story.append(Paragraph(to_lines, body_style))
-    story.append(Paragraph(f"Subject: Application for {role} Position — {profile.get('full_name', 'Amrit Kumar')}", bold_body_style))
+    story.append(Paragraph(f"Subject: Application for {role} Position — {ident['full_name']}", bold_body_style))
     story.append(Paragraph(salutation, body_style))
 
     story.append(Paragraph(
-        f"{opening_sentence} With over 3 years of professional experience building scalable enterprise web applications, "
-        f"high-throughput backend microservices, and modern frontends using Java 21, Spring Boot 3, Hibernate/JPA, React 19, "
-        f"Python FastAPI, PostgreSQL, and AWS, I am confident in my ability to hit the ground running and add immediate value to your engineering team.",
+        f"{opening_sentence} With {ident['total_experience']} of professional experience building scalable enterprise web applications, "
+        f"high-throughput backend microservices, and modern frontends using {ident['tech_stack']}, I am confident in my ability to hit the ground running and add immediate value to your engineering team.",
         body_style
     ))
     story.append(Paragraph(project_highlight, body_style))
@@ -1312,15 +1320,15 @@ def create_tailored_pdf_cover_letter(output_path, profile, jd_info, alignment_pa
     story.append(Paragraph(safe_alignment, body_style))
 
     story.append(Paragraph(
-        f"As an immediate/short-notice joiner (Notice Period: {profile.get('notice_period', '7 days')}), I am eager to contribute to {org_possessive} "
+        f"As an immediate/short-notice joiner (Notice Period: {ident['notice_period']}), I am eager to contribute to {org_possessive} "
         f"engineering initiatives and solve complex scaling challenges. I have attached my tailored resume for your review. Thank you for your time and consideration.",
         body_style
     ))
 
     story.append(Spacer(1, 4))
     story.append(Paragraph(
-        f"Sincerely,<br/><br/><b>{profile.get('full_name', 'Amrit Kumar')}</b><br/>"
-        f"Phone: {profile.get('phone')}<br/>"
+        f"Sincerely,<br/><br/><b>{ident['full_name']}</b><br/>"
+        f"Phone: {ident['phone']}<br/>"
         f"Email: <a href=\"mailto:{email_addr}\" color=\"#1A2B4C\">{email_addr}</a><br/>"
         f"LinkedIn: <a href=\"{linkedin_url}\" color=\"#1A2B4C\">{linkedin_url}</a><br/>"
         f"GitHub: <a href=\"{github_url}\" color=\"#1A2B4C\">{github_url}</a>",
@@ -1346,7 +1354,7 @@ def clean_llm_text(text):
             "i have crafted", "i have written"
         ]):
             continue
-        if "highlights amrit" in l_lower or "amrit's alignment" in l_lower or "this aligns" in l_lower:
+        if "highlights amrit" in l_lower or "amrit's alignment" in l_lower or "this aligns" in l_lower or "candidate's alignment" in l_lower:
             continue
         filtered_lines.append(l_strip)
         
@@ -1479,14 +1487,15 @@ def resolve_subject_placeholders(hint, profile, display_title, config=None):
         logging.info(f"[Subject Guard] Discarding conversational subject hint: '{cleaned}'")
         return None
 
-    sender_name = profile.get('full_name', 'Amrit Kumar')
-    total_exp = profile.get('total_experience') or profile.get('total_exp') or '3.5 Years'
-    rel_exp = profile.get('relevant_experience') or profile.get('relevant_exp') or '3+ Years'
-    current_loc = profile.get('current_location') or profile.get('location') or 'Bengaluru, India'
-    notice = profile.get('notice_period', '7 Days')
-    current_comp = profile.get('current_company', 'Tech Solutions Inc.')
-    phone = profile.get('phone', '+91-9876543210')
-    email_addr = profile.get('email', 'candidate@example.com')
+    ident = platform_utils.get_candidate_identity(profile)
+    sender_name = ident['full_name']
+    total_exp = ident['total_experience']
+    rel_exp = ident['relevant_experience']
+    current_loc = ident['location']
+    notice = ident['notice_period']
+    current_comp = ident['current_company']
+    phone = ident['phone']
+    email_addr = ident['email']
 
     naukri_qa = (config.get('naukri', {}).get('qa_bank', {}) if config else {})
     current_ctc = naukri_qa.get('current_ctc_lpa', '12') + " LPA"
@@ -1559,8 +1568,9 @@ def resolve_subject_placeholders(hint, profile, display_title, config=None):
 
 
 def compose_email_subject(profile, jd_info, display_title, config=None):
-    sender_name = profile.get('full_name', 'Amrit Kumar')
-    notice = profile.get('notice_period', '7 Days')
+    ident = platform_utils.get_candidate_identity(profile)
+    sender_name = ident['full_name']
+    notice = ident['notice_period']
     default_subject = f"Application: {display_title} | {sender_name} (3+ YOE | Immediate/{notice} Joiner)"
     
     hint = (jd_info.get('subject_line_hint') or '').strip()
@@ -1597,12 +1607,13 @@ def compose_formal_email_body(profile, company_name, job_title, alignment_para, 
     closing_org = f"{raw_company}'s engineering goals" if has_company else "your team's engineering goals"
     reqs = jd_info.get('key_requirements') or ["Java 21", "Spring Boot 3", "Microservices", "React 19", "AWS"]
     skills_line = ", ".join(reqs[:4])
-    notice = profile.get('notice_period', '7 days')
-    phone = profile.get('phone', '+91-8789498334')
-    email_addr = profile.get('email', 'amrit.399.ak@gmail.com')
-    linkedin = profile.get('linkedin', 'https://linkedin.com/in/AmritKumar')
-    github = profile.get('github', 'https://github.com/amritkr1999')
-    full_name = profile.get('full_name', 'Amrit Kumar')
+    ident = platform_utils.get_candidate_identity(profile)
+    notice = ident['notice_period']
+    phone = ident['phone']
+    email_addr = ident['email']
+    linkedin = ident['linkedin'] or 'https://linkedin.com/in/yourprofile'
+    github = ident['github'] or 'https://github.com/yourusername'
+    full_name = ident['full_name']
 
     if variant_id == "variant_b":
         body = f"""{greeting}
@@ -1678,9 +1689,10 @@ def compose_html_email_body(plain_body, profile):
     escaped = re.sub(r'•\s*([^:\n]+):', r'&bull; <strong>\1:</strong>', escaped)
     escaped = escaped.replace('Quick Profile Snapshot:', '<strong>Quick Profile Snapshot:</strong>')
 
-    linkedin = profile.get('linkedin', 'https://linkedin.com/in/AmritKumar')
-    github = profile.get('github', 'https://github.com/amritkr1999')
-    email_addr = profile.get('email', 'amrit.399.ak@gmail.com')
+    ident = platform_utils.get_candidate_identity(profile)
+    linkedin = ident['linkedin']
+    github = ident['github']
+    email_addr = ident['email']
 
     if linkedin:
         escaped = escaped.replace(linkedin, f'<a href="{linkedin}" style="color:#1A2B4C;text-decoration:none;">{linkedin}</a>')
@@ -1723,7 +1735,7 @@ def dispatch_gmail_smtp(
     email_cfg = config.get('email', {})
     sender_email = email_cfg.get('sender_email', '')
     app_password = email_cfg.get('sender_app_password', '')
-    sender_name = email_cfg.get('sender_name', 'Amrit Kumar')
+    sender_name = email_cfg.get('sender_name') or platform_utils.get_candidate_identity(config)['full_name']
     profile = config.get('profile', {})
     
     display_company = company_name if not is_unspecified_company(company_name) else "Hiring Organization"
@@ -2489,7 +2501,7 @@ def _process_dropzone_locked(skip_portals=False):
 
     # Run daily Naukri, Instahyre & LinkedIn only when explicitly requested or when the 5-wave scheduler isn't managing them
     unified_managed = skip_portals or os.environ.get("JOB_AUTO_UNIFIED") == "1"
-    daily_plist_active = os.path.exists(os.path.expanduser("~/Library/LaunchAgents/com.amrit.jobautomation.daily.plist"))
+    daily_plist_active = (sys.platform == 'darwin') and os.path.exists(os.path.expanduser("~/Library/LaunchAgents/com.amrit.jobautomation.daily.plist"))
     if force_naukri or (not unified_managed and not daily_plist_active and 9 <= current_hour < 18):
         maybe_run_daily_naukri_automation(config, logs_dir, force_naukri=force_naukri)
     if force_instahyre or (not unified_managed and not daily_plist_active and 9 <= current_hour < 18):

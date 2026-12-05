@@ -12,8 +12,9 @@ import json
 import time
 import logging
 from typing import Optional, List, Dict, Any
+import platform_utils
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = platform_utils.get_base_dir(__file__)
 LOGS_DIR = os.path.join(BASE_DIR, 'logs')
 QA_FILE = os.path.join(LOGS_DIR, 'learned_qa_bank.json')
 
@@ -30,6 +31,12 @@ def _normalize_key(text: str) -> str:
 def load_qa_memory() -> Dict[str, Any]:
     """Load persistent learned Q&A bank from disk with default baselines."""
     os.makedirs(LOGS_DIR, exist_ok=True)
+    cfg = platform_utils.load_runtime_config(BASE_DIR)
+    ident = platform_utils.get_candidate_identity(cfg)
+    qa_cfg = cfg.get("naukri", {}).get("qa_bank", {})
+    curr_ctc = str(qa_cfg.get("current_ctc_lpa", "12")) + " LPA"
+    exp_ctc = str(qa_cfg.get("expected_ctc_lpa", "15")) + " LPA"
+    tot_yoe = str(qa_cfg.get("total_experience_years") or re.sub(r'[^0-9.]', '', ident["total_experience"]) or "3.5")
 
     default_data: Dict[str, Any] = {
         "version": 1,
@@ -42,17 +49,17 @@ def load_qa_memory() -> Dict[str, Any]:
             "are you legally authorized to work in the united states": "No",
             "are you legally authorized to work in india": "Yes",
             "country of work authorization": "India",
-            "preferred name": "Amrit",
-            "first name": "Amrit",
-            "last name": "Kumar",
-            "name of current employer": "Tech Solutions Inc.",
-            "current company": "Tech Solutions Inc.",
-            "current organization": "Tech Solutions Inc.",
-            "notice period": "7 days",
-            "how soon can you join": "Immediately (7 days)",
-            "current ctc": "12 LPA",
-            "expected ctc": "15 LPA",
-            "total years of experience": "3.5",
+            "preferred name": ident["first_name"],
+            "first name": ident["first_name"],
+            "last name": ident["last_name"] or ident["first_name"],
+            "name of current employer": ident["current_company"],
+            "current company": ident["current_company"],
+            "current organization": ident["current_company"],
+            "notice period": ident["notice_period"],
+            "how soon can you join": f"Immediately ({ident['notice_period']})",
+            "current ctc": curr_ctc,
+            "expected ctc": exp_ctc,
+            "total years of experience": tot_yoe,
             "years of experience in java": "3",
             "years of experience in spring boot": "3",
             "years of experience in react": "3",
@@ -65,9 +72,9 @@ def load_qa_memory() -> Dict[str, Any]:
             "are you open to relocation": "Yes",
             "willing to relocate": "Yes",
             "how did you hear about this job": "LinkedIn",
-            "linkedin profile": "https://linkedin.com/in/AmritKumar",
-            "github profile": "https://github.com/amritkr1999",
-            "portfolio website": "https://github.com/amritkr1999"
+            "linkedin profile": ident["linkedin"] or "https://linkedin.com/in/yourprofile",
+            "github profile": ident["github"] or "https://github.com/yourusername",
+            "portfolio website": ident["github"] or "https://github.com/yourusername"
         },
         "patterns": {
             # Keyword/phrase mappings
@@ -78,16 +85,16 @@ def load_qa_memory() -> Dict[str, Any]:
             "authorized to work in the us": "No",
             "authorized to work in the united states": "No",
             "authorized to work in india": "Yes",
-            "preferred name": "Amrit",
-            "current company": "Tech Solutions Inc.",
-            "current employer": "Tech Solutions Inc.",
-            "most recent company": "Tech Solutions Inc.",
-            "present organization": "Tech Solutions Inc.",
-            "notice period": "7 days",
+            "preferred name": ident["first_name"],
+            "current company": ident["current_company"],
+            "current employer": ident["current_company"],
+            "most recent company": ident["current_company"],
+            "present organization": ident["current_company"],
+            "notice period": ident["notice_period"],
             "immediate joiner": "Yes",
-            "current ctc": "12 LPA",
-            "expected ctc": "15 LPA",
-            "total experience": "3.5",
+            "current ctc": curr_ctc,
+            "expected ctc": exp_ctc,
+            "total experience": tot_yoe,
             "willing to relocate": "Yes",
             "relocation": "Yes",
             "in office requirement": "Yes",

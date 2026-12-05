@@ -421,8 +421,9 @@ def extract_knowledge_with_ollama(transcript: str, config: Dict[str, Any]) -> Op
     host = ollama_cfg.get("host", "http://localhost:11434").rstrip("/")
     model = ollama_cfg.get("model", "llama3.1:8b")
 
+    ident = platform_utils.get_candidate_identity(config)
     system_prompt = (
-        "You are an Elite Career Tech Strategist and System Automation Engineer for Amrit Kumar (Full Stack Engineer, 3.5 YOE: Java 21, Spring Boot 3, Microservices, React 19, Python, PostgreSQL, AWS).\n"
+        f"You are an Elite Career Tech Strategist and System Automation Engineer for {ident['full_name']} ({ident['total_experience']}: {ident['tech_stack']}).\n"
         "Your task: Analyze the provided transcript of a career advice video/reel (covering resume ATS hacks, cold emailing, job search tactics, or screening questions).\n"
         "Extract actionable, concrete operational rules that can programmatically upgrade an automated job hunting bot.\n\n"
         "Return STRICT JSON only, matching this exact schema:\n"

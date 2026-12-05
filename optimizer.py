@@ -166,15 +166,16 @@ def sync_and_promote_winning_examples(logs_dir=LOGS_DIR):
         reqs = record.get('key_requirements') or ["Java 21", "Spring Boot 3", "Microservices", "React 19", "PostgreSQL", "AWS"]
 
         # If summary or alignment wasn't saved in record, craft a gold-standard reference from the real win
+        ident = platform_utils.get_candidate_identity()
         if not summary:
             summary = (
-                f"Full Stack Developer with 3.5 years of experience delivering scalable enterprise systems at Ishavx Technology and Argusoft. "
-                f"Specialized in Java 21, Spring Boot 3, Microservices, and cloud deployments on AWS, reducing DB latency by 40% and server response times by 35%."
+                f"Full Stack Developer with {ident['total_experience']} of experience delivering scalable enterprise systems at {ident['current_company']}. "
+                f"Specialized in {ident['tech_stack']}, reducing DB latency by 40% and server response times by 35%."
             )
         if not alignment:
             alignment = (
-                f"In my previous roles at Ishavx Technology and Argusoft, I built production Spring Boot 3 microservices and tuned high-throughput PostgreSQL databases—"
-                f"slashing API latency by 35% and database query times by 40%. My expertise with Java 21, microservices architecture, and AWS directly addresses {company}'s engineering objectives."
+                f"In my role at {ident['current_company']}, I built production microservices and tuned high-throughput relational databases—"
+                f"slashing API latency by 35% and database query times by 40%. My expertise with {ident['tech_stack']} directly addresses {company}'s engineering objectives."
             )
 
         new_entry = {
@@ -821,9 +822,10 @@ def generate_intelligence_report(metrics, winning_info, market_info, query_info,
     portals = metrics.get('portals', {})
     variants = email_metrics.get('variant_performance', {})
 
+    ident = platform_utils.get_candidate_identity()
     report = f"""# Autonomous Job System — Master Intelligence & Self-Learning Report
 **Generated Automatically on**: {metrics.get('timestamp')}
-**Candidate**: Amrit Kumar (Java 21, Spring Boot 3, Microservices, React 19, Python FastAPI, PostgreSQL, AWS)
+**Candidate**: {ident['full_name']} ({ident['tech_stack']})
 
 ---
 

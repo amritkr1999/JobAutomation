@@ -21,9 +21,10 @@ from datetime import datetime, timedelta
 from typing import Optional, List, Dict, Any, Union
 
 import requests
+import platform_utils
 import qa_memory
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 
 
@@ -108,18 +109,18 @@ def classify_and_solve_deterministic(question_text: str, subtitle: str = "",
     words = set(q_clean.split())
 
     # 1. Names
+    ident = platform_utils.get_candidate_identity(config)
     if any(k in full_text for k in ("preferred first name", "preferred name", "nickname", "what should we call you", "first name", "given name", "first_name")):
         if not any(k in full_text for k in ("last name", "surname", "family name", "manager", "reference")):
-            ans = profile.get("full_name", "Amrit Kumar").split()[0]
+            ans = ident["first_name"]
             return pick_best_option(ans, options) if options else ans
 
     if any(k in full_text for k in ("last name", "surname", "family name", "last_name")):
-        parts = profile.get("full_name", "Amrit Kumar").split()
-        ans = parts[-1] if len(parts) > 1 else "Kumar"
+        ans = ident["last_name"] or ident["first_name"]
         return pick_best_option(ans, options) if options else ans
 
     if any(k in full_text for k in ("full legal name", "candidate full name", "your full name", "legal name")):
-        ans = profile.get("full_name", "Amrit Kumar")
+        ans = ident["full_name"]
         return pick_best_option(ans, options) if options else ans
 
     # 2. Work Location & Intent (e.g. "From where do you intend to work?")
@@ -296,7 +297,7 @@ def classify_and_solve_deterministic(question_text: str, subtitle: str = "",
     # 12. Terms & Consent
     if any(k in full_text for k in ("agree", "consent", "acknowledge", "terms and conditions", "privacy policy", "signature")):
         if "signature" in full_text:
-            return profile.get("full_name", "Amrit Kumar")
+            return ident["full_name"]
         return pick_best_option("Yes", options) if options else "Yes"
 
     # 13. Source
@@ -324,16 +325,19 @@ def query_ai_for_answer(question_text: str, options: Optional[List[str]] = None,
     opts_prompt = f"Available Options (choose ONE exact string):\n{options}\n" if options else "Format: Short answer or 1-2 professional sentences.\n"
 
     profile = config.get("profile", {})
-    curr_company = profile.get("current_company", "Ishavx Technology")
+    ident = platform_utils.get_candidate_identity(config)
+    qa_bank = config.get("naukri", {}).get("qa_bank", {})
+    curr_ctc = qa_bank.get("current_ctc_lpa", "12")
+    exp_ctc = qa_bank.get("expected_ctc_lpa", "15")
     system_prompt = (
-        "You are answering a job application screening question on behalf of candidate Amrit Kumar.\n"
+        f"You are answering a job application screening question on behalf of candidate {ident['full_name']}.\n"
         "Candidate Facts:\n"
-        "- Role: Full Stack Software Engineer with 3.5 years of experience (Java 21, Spring Boot 3, Microservices, React 19, Python FastAPI, PostgreSQL, AWS, Docker)\n"
-        "- Location: Bengaluru, Karnataka, India (Open to Relocation / Hybrid / Remote)\n"
+        f"- Role: Software Engineer with {ident['total_experience']} of experience ({ident['tech_stack']})\n"
+        f"- Location: {ident['location']} (Open to Relocation / Hybrid / Remote)\n"
         "- Work Authorization: India (Yes), US/International (Requires Sponsorship)\n"
-        "- Notice Period: 7 days (Immediate joiner)\n"
-        "- Current CTC: 12 LPA, Expected CTC: 15 LPA\n"
-        f"- Current Employer: {curr_company}\n"
+        f"- Notice Period: {ident['notice_period']} (Immediate joiner)\n"
+        f"- Current CTC: {curr_ctc} LPA, Expected CTC: {exp_ctc} LPA\n"
+        f"- Current Employer: {ident['current_company']}\n"
         "- Willing to relocate, commute, work hybrid/onsite/rotational shifts: Yes\n"
         "- Background: No criminal record, no sanctions, not disabled\n"
         "Instructions:\n"
@@ -378,12 +382,16 @@ def query_ai_for_answer(question_text: str, options: Optional[List[str]] = None,
 # Context-Aware Smart Fallback Generator (No Repetitive Strings)
 # ---------------------------------------------------------------------------
 
-def generate_contextual_fallback(question_text: str, options: Optional[List[str]] = None) -> str:
+def generate_contextual_fallback(question_text: str, options: Optional[List[str]] = None,
+                                 config: Optional[Dict[str, Any]] = None) -> str:
     """
     Generates a high-quality contextual fallback tailored strictly to question keywords.
     Guarantees the system NEVER returns an irrelevant canned phrase for names, locations, or dates.
     """
     q_low = question_text.lower()
+    cfg = config or load_candidate_config()
+    ident = platform_utils.get_candidate_identity(cfg)
+    qa_bank = cfg.get("naukri", {}).get("qa_bank", {})
 
     # 1. If options provided
     if options and isinstance(options, list):
@@ -405,46 +413,46 @@ def generate_contextual_fallback(question_text: str, options: Optional[List[str]
 
     # 2. Text fields
     if any(w in q_low for w in ("preferred name", "first name", "given name", "call you")):
-        return "Amrit"
+        return ident["first_name"]
 
     if any(w in q_low for w in ("last name", "surname", "family name")):
-        return "Kumar"
+        return ident["last_name"] or ident["first_name"]
 
     if any(w in q_low for w in ("where", "location", "city", "country", "intend to work")):
-        return "Bengaluru, India"
+        return ident["location"]
 
     if any(w in q_low for w in ("company", "employer", "organization")):
-        return "Tech Solutions Inc."
+        return ident["current_company"]
 
     if any(w in q_low for w in ("notice", "days", "joining", "start date")):
-        return "7 days"
+        return ident["notice_period"]
 
     if any(w in q_low for w in ("experience", "years", "yoe")):
-        return "3.5"
+        return str(qa_bank.get("total_experience_years") or re.sub(r'[^0-9.]', '', ident["total_experience"]) or "3.5")
 
     if any(w in q_low for w in ("ctc", "salary", "pay", "compensation")):
-        return "15 LPA"
-
-    if any(w in q_low for w in ("link", "url", "linkedin")):
-        return "https://linkedin.com/in/yourprofile"
+        return f"{qa_bank.get('expected_ctc_lpa', '15')} LPA"
 
     if any(w in q_low for w in ("github", "git", "portfolio")):
-        return "https://github.com/amritkr1999"
+        return ident["github"] or "https://github.com/yourusername"
+
+    if any(w in q_low for w in ("linkedin", "link", "url")):
+        return ident["linkedin"] or "https://linkedin.com/in/yourprofile"
 
     if any(w in q_low for w in ("about yourself", "background", "tell us about", "who are you")):
-        return ("Full Stack Software Engineer with 3.5 years of experience specializing in Java 21, Spring Boot 3 microservices, "
-                "React 19, and cloud-native deployments on AWS. I have architected high-throughput platforms, optimized database throughput "
-                "by 40%, and led technical deliverables from architecture through production. I am an immediate joiner with a 7-day notice period.")
+        return (f"Full Stack Software Engineer with {ident['total_experience']} of experience specializing in {ident['tech_stack']}. "
+                "I have architected high-throughput platforms, improved database query performance, "
+                f"and led technical deliverables from architecture through production. Notice period: {ident['notice_period']}.")
 
     if any(w in q_low for w in ("why", "interest", "excite", "why do you want", "why us")):
-        return ("I am excited about the opportunity to contribute to high-impact systems where resilience, high throughput, and clean architecture "
-                "are paramount. My background in building distributed microservices with Java 21, Spring Boot 3, and React 19 aligns closely with "
+        return (f"I am excited about the opportunity to contribute to high-impact systems where resilience, high throughput, and clean architecture "
+                f"are paramount. My background in {ident['tech_stack']} aligns closely with "
                 "engineering scalable platforms, and I look forward to bringing that same focus to your team's upcoming initiatives.")
 
     if any(w in q_low for w in ("project", "achievement", "accomplishment", "challenge", "built", "proud of", "technical problem", "system design")):
-        return ("In a recent health data platform (Medplat), our backend faced database connection pool exhaustion under high concurrent query spikes. "
-                "I refactored our connection management using HikariCP, tuned PostgreSQL queries with targeted composite indexing, and decoupled intensive data sync "
-                "routines using asynchronous event processing. This eliminated connection timeouts and reduced query latency by 40% across millions of records.")
+        return ("In a recent production platform, our backend faced database connection pool exhaustion under high concurrent query spikes. "
+                "I refactored connection management, tuned SQL queries with targeted composite indexing, and decoupled intensive data sync "
+                "routines using asynchronous event processing—eliminating timeouts and cutting query latency by 40%.")
 
     # Binary affirmative confirmation
     if any(w in q_low for w in ("confirm", "agree", "certify", "authorized", "acknowledge")):

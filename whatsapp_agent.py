@@ -198,13 +198,14 @@ def compose_whatsapp_pitch(company_name: str = "", role_title: str = "",
     if not profile:
         profile = config.get("profile", {})
 
-    sender_name = profile.get("full_name", "Amrit Kumar")
-    phone = profile.get("phone", "+91-8789498334")
-    email = profile.get("email", "amrit.399.ak@gmail.com")
-    linkedin = profile.get("linkedin", "https://linkedin.com/in/AmritKumar")
-    github = profile.get("github", "https://github.com/amritkr1999")
-    yoe = profile.get("total_experience", "3.5 Years")
-    notice = profile.get("notice_period", "7 days")
+    ident = platform_utils.get_candidate_identity(config or profile)
+    sender_name = ident["full_name"]
+    phone = ident["phone"]
+    email = ident["email"]
+    linkedin = ident["linkedin"] or "https://linkedin.com/in/yourprofile"
+    github = ident["github"] or "https://github.com/yourusername"
+    yoe = ident["total_experience"]
+    notice = ident["notice_period"]
 
     target_role = (role_title or "Full Stack Developer").strip()
     target_company = (company_name or "").strip()
@@ -442,10 +443,13 @@ def enqueue_whatsapp_lead(phone_raw: str, company_name: str = "",
     wa_url = get_wa_link(clean_digits, pitch)
 
     # Master Resume resolution
-    out_dir = config.get("paths", {}).get("output", os.path.join(BASE_DIR, 'output'))
-    resume_path = os.path.join(out_dir, 'AMRIT_KUMAR_Resume.pdf')
+    out_dir = platform_utils.resolve_path(config.get("paths", {}).get("output"), "output", BASE_DIR)
+    resume_filename = platform_utils.get_candidate_resume_filename(config)
+    resume_path = os.path.join(out_dir, resume_filename)
     if not os.path.exists(resume_path):
-        resume_path = os.path.join(BASE_DIR, 'Amrit_Kumar_Resume.pdf')
+        fallback_root_pdf = os.path.join(BASE_DIR, resume_filename)
+        if os.path.exists(fallback_root_pdf):
+            resume_path = fallback_root_pdf
 
     lead_id = f"wa_{datetime.now().strftime('%Y%m%d%H%M%S')}_{clean_digits[-4:]}"
     lead_entry = {

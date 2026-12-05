@@ -200,21 +200,21 @@ def resolve_form_question(label_text: str, subtitle_text: str = "", field_type: 
         return solv
 
     # 1. Full Name / First / Last Name
+    ident = platform_utils.get_candidate_identity(config)
     if any(k in clean_label for k in ("first name", "given name", "first_name")):
-        return profile.get("full_name", "Amrit Kumar").split()[0]
+        return ident["first_name"]
     if any(k in clean_label for k in ("last name", "surname", "family name", "last_name")):
-        parts = profile.get("full_name", "Amrit Kumar").split()
-        return parts[-1] if len(parts) > 1 else ""
+        return ident["last_name"]
     if any(k in clean_label for k in ("full name", "candidate name", "your name", "name of candidate")) or clean_label == "name":
-        return profile.get("full_name", "Amrit Kumar")
+        return ident["full_name"]
 
     # 2. Email Address
     if any(k in clean_label for k in ("email", "e-mail", "mail id", "email address")):
-        return profile.get("email", "candidate@example.com")
+        return ident["email"]
 
     # 3. Phone / Mobile / WhatsApp
     if any(k in clean_label for k in ("phone", "mobile", "contact number", "whatsapp", "cell", "calling number")):
-        phone = profile.get("phone", "+91-9876543210")
+        phone = ident["phone"]
         # If question or subtitle asks for 10 digits or numbers only
         if any(w in combined_text for w in ("10 digit", "10-digit", "without country code", "numbers only")):
             return re.sub(r'\D', '', phone)[-10:]
@@ -222,11 +222,11 @@ def resolve_form_question(label_text: str, subtitle_text: str = "", field_type: 
 
     # 4. URLs & Profiles
     if "linkedin" in clean_label:
-        return profile.get("linkedin", "https://linkedin.com/in/AmritKumar")
+        return ident["linkedin"] or "https://linkedin.com/in/yourprofile"
     if "github" in clean_label:
-        return profile.get("github", "https://github.com/amritkr1999")
+        return ident["github"] or "https://github.com/yourusername"
     if any(k in clean_label for k in ("portfolio", "website", "personal site", "project link")):
-        return profile.get("github", "https://github.com/amritkr1999")
+        return ident["github"] or "https://github.com/yourusername"
 
     # 5. Current Location / City / State
     if any(k in clean_label for k in ("current location", "current city", "base location", "where are you located", "city you live", "present location")) or clean_label == "current location":

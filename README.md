@@ -139,9 +139,9 @@ source venv/bin/activate      # On Windows: venv\Scripts\activate
 python setup_wizard.py
 ```
 
-The setup wizard will automatically verify dependencies, initialize local folders, and generate `config.json` and `data/master_resume.json` from templates.
+The setup wizard will automatically verify dependencies, initialize local folders, and generate `config.json`, `data/master_resume.json`, and `templates/*.txt` from `.example` templates. All agents, resume filenames, email signatures, and screening Q&A defaults dynamically read your identity from `config.json` and `data/master_resume.json`.
 
-> **Windows Note:** If copying an existing `config.json` from macOS, `platform_utils.py` automatically maps `JobAutomation/` paths and detects Chrome on Windows. You only need to update `paths.dropzone` (if using Google Drive) and re-run `--login-<portal>` once per portal, since Chrome cookie encryption differs between macOS Keychain and Windows DPAPI.
+> **New User / Windows Setup Note:** After running `python setup_wizard.py`, fill in your own details in `config.json` and `data/master_resume.json`, then run `python run_all.py --login-all` once to sign in to each portal. `platform_utils.py` automatically detects Chrome, Tesseract OCR, and `ffmpeg` on Windows (`msvcrt` locking + UTF-8 logging).
 
 ---
 

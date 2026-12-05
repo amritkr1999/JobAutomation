@@ -29,6 +29,7 @@ import webbrowser
 from datetime import datetime
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import urllib.parse
+import platform_utils
 
 from resume_engine import (
     load_master_resume,
@@ -172,16 +173,16 @@ def generate_tailored_summary(master_data, role_title, key_reqs, jd_text="", pre
     # Try local Ollama if available for ultra-personalized summary
     try:
         import requests
-        with open(CONFIG_PATH, 'r') as f:
-            cfg = json.load(f)
+        cfg = platform_utils.load_runtime_config()
+        ident = platform_utils.get_candidate_identity(cfg)
         host = cfg.get('ollama', {}).get('host', 'http://localhost:11434')
         model = cfg.get('ollama', {}).get('model', 'llama3.1:8b')
         prompt = f"""
-Candidate: Amrit Kumar, 3.5+ years experience as Full Stack / Java Backend Developer.
+Candidate: {ident['full_name']}, {ident['total_experience']} experience as {role_title or 'Software Engineer'}.
 Target Role: {role_title}
 Key Requirements: {', '.join(key_reqs[:6])}
 
-Write a high-impact, professional 2-3 sentence resume summary aligning Amrit's Java 21, Spring Boot 3, React 19, FastAPI, PostgreSQL, and AWS achievements with these requirements.
+Write a high-impact, professional 2-3 sentence resume summary aligning the candidate's {ident['tech_stack']} achievements with these requirements.
 Keep under 50 words. Do NOT include company names or salary. Say "improving query performance" or "reducing query latency", NEVER "reducing query speeds". Return ONLY the summary text.
 """
         resp = requests.post(
@@ -553,11 +554,7 @@ def generate_resume_pdf(
     if not output_path:
         out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'output')
         os.makedirs(out_dir, exist_ok=True)
-        if company_name:
-            clean_co = re.sub(r'[^a-zA-Z0-9_-]', '_', company_name.strip()).strip('_')
-            filename = f"AMRIT_KUMAR_{clean_co}_Resume.pdf"
-        else:
-            filename = "AMRIT_KUMAR_Resume.pdf"
+        filename = platform_utils.get_candidate_resume_filename(tailored.get('personal_info'), company=company_name)
         output_path = os.path.join(out_dir, filename)
 
     # Compile PDF with 1-page guarantee
@@ -578,8 +575,9 @@ def generate_resume_pdf(
 
 def run_interactive_wizard():
     """Step-by-step interactive command-line wizard."""
+    cand_name = platform_utils.get_candidate_identity()["full_name"].upper()
     print("\n" + "=" * 65)
-    print("      AMRIT KUMAR — RESUME EDITOR & PDF GENERATOR")
+    print(f"      {cand_name} — RESUME EDITOR & PDF GENERATOR")
     print("=" * 65)
     print("1. Tailor Resume for Recruiter / Company (JD or Tech Stack)")
     print("2. Paste Full Job Description Text (Auto-Analyze & Tailor)")
@@ -688,7 +686,7 @@ WEB_HTML_TEMPLATE = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Amrit Kumar — Resume Editor & PDF Generator</title>
+  <title>JobAutomation — Resume Editor & PDF Generator</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f0f2f5; color: #1a202c; }
@@ -736,7 +734,7 @@ WEB_HTML_TEMPLATE = """<!DOCTYPE html>
 <body>
   <header>
     <div style="display: flex; align-items: center; gap: 12px;">
-      <h1>Amrit Kumar — Resume Editor</h1>
+      <h1>Resume Editor &amp; PDF Generator</h1>
       <span class="badge">ATS 1-Page Engine</span>
     </div>
     <div style="font-size: 12px; opacity: 0.9;">

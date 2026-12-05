@@ -1503,6 +1503,7 @@ def craft_casual_note(candidate, config):
     Craft a friendly, completely non-pushy connection note strictly under 180 characters.
     Zero asks for referrals, interviews, or resume reviews.
     """
+    sender_first = platform_utils.get_candidate_identity(config)["first_name"]
     templates = config.get("linkedin", {}).get("connection_outreach", {}).get("templates", {})
     raw_category = candidate.get("category", "post_author")
     headline = candidate.get("headline", "")
@@ -1541,29 +1542,29 @@ def craft_casual_note(candidate, config):
     elif category == "hiring_manager":
         template = templates.get(
             "hiring_manager",
-            "Hi {first_name}, noticed your engineering leadership at {company}. Always keen to connect with leaders in backend & cloud tech. Best, Amrit"
+            f"Hi {{first_name}}, noticed your engineering leadership at {{company}}. Always keen to connect with leaders in backend & cloud tech. Best, {sender_first}"
         )
     elif category == "referral_lead":
         template = templates.get(
             "referral_lead",
-            "Hi {first_name}, noticed your engineering work at {company}. Exploring backend roles there—would love to connect with fellow engineers and learn about the team! Cheers, Amrit"
+            f"Hi {{first_name}}, noticed your engineering work at {{company}}. Exploring backend roles there—would love to connect with fellow engineers and learn about the team! Cheers, {sender_first}"
         )
     elif category == "job_poster":
         template = templates.get(
             "job_poster",
-            "Hi {first_name}, saw the {role} role you posted for {company}. As a Java/Spring dev, I'd love to connect and share my background. Cheers, Amrit"
+            f"Hi {{first_name}}, saw the {{role}} role you posted for {{company}}. As a Java/Spring dev, I'd love to connect and share my background. Cheers, {sender_first}"
         )
     else:  # post_author or default
         template = templates.get(
             "post_author",
-            "Hi {first_name}, came across your recent tech hiring post. Would love to connect and stay in touch as fellow tech professionals. Cheers, Amrit"
+            f"Hi {{first_name}}, came across your recent tech hiring post. Would love to connect and stay in touch as fellow tech professionals. Cheers, {sender_first}"
         )
 
     co_display = company if company else "your company"
     try:
         note = template.format(first_name=first_name, company=co_display, role=role_label)
     except Exception:
-        note = f"Hi {first_name}, would love to connect with fellow tech professionals. Cheers, Amrit"
+        note = f"Hi {first_name}, would love to connect with fellow tech professionals. Cheers, {sender_first}"
 
     # Enforce strict 180-char cap
     if len(note) > 180:
@@ -1573,13 +1574,13 @@ def craft_casual_note(candidate, config):
             else:
                 note = f"Hi {first_name}, saw your focus on tech recruitment. Would love to connect and stay on your radar for Java & Full Stack roles. Cheers!"
         elif category == "hiring_manager":
-            note = f"Hi {first_name}, noticed your engineering leadership at {company}. Always keen to connect with leaders in backend & cloud tech. Best, Amrit"
+            note = f"Hi {first_name}, noticed your engineering leadership at {company}. Always keen to connect with leaders in backend & cloud tech. Best, {sender_first}"
         elif category == "referral_lead":
-            note = f"Hi {first_name}, noticed your engineering work at {company}. Keen to connect with fellow engineers and stay in touch! Cheers, Amrit"
+            note = f"Hi {first_name}, noticed your engineering work at {company}. Keen to connect with fellow engineers and stay in touch! Cheers, {sender_first}"
         elif category == "job_poster":
-            note = f"Hi {first_name}, saw the role you posted for {company}. As a Java/Spring dev, would love to connect and share my profile. Cheers, Amrit"
+            note = f"Hi {first_name}, saw the role you posted for {company}. As a Java/Spring dev, would love to connect and share my profile. Cheers, {sender_first}"
         else:
-            note = f"Hi {first_name}, saw your recent hiring post. Would love to connect with fellow tech folks. Cheers, Amrit"
+            note = f"Hi {first_name}, saw your recent hiring post. Would love to connect with fellow tech folks. Cheers, {sender_first}"
 
     # Pre-send validation safeguard: recruiters/TA must NEVER receive an engineering-peer note
     if detected_category == "agency_recruiter" or any(rm in f"{headline} {role_label}".lower() for rm in ["recruiter", "talent", "staffing", "human resources", "hr "]):
