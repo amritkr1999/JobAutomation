@@ -21,6 +21,7 @@ import crm_tracker
 import task_manager
 import power_utils
 import platform_utils
+import hardware_profiler
 
 BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
@@ -69,12 +70,9 @@ def save_drafts(drafts_data: dict) -> bool:
 
 
 def query_ollama_draft(prompt: str, config: dict = None) -> str:
-    """Attempt to draft reply using local Ollama instance."""
+    """Attempt to draft reply using hardware-aware local Ollama or cloud fallback."""
     config = config or load_config()
     ident = platform_utils.get_candidate_identity(config)
-    host = config.get('ollama', {}).get('host', 'http://localhost:11434')
-    model = config.get('ollama', {}).get('model', 'llama3.1:8b')
-    url = f"{host.rstrip('/')}/api/generate"
 
     system_prompt = (
         f"You are {ident['full_name']}, an experienced Software Engineer ({ident['total_experience']}: {ident['tech_stack']}). "
@@ -83,19 +81,13 @@ def query_ollama_draft(prompt: str, config: dict = None) -> str:
         f"Sign off as '{ident['full_name']}' followed by contact info: Mobile, Email, LinkedIn, and GitHub profile."
     )
 
-    try:
-        res = requests.post(url, json={
-            "model": model,
-            "prompt": prompt,
-            "system": system_prompt,
-            "stream": False,
-            "options": {"temperature": 0.3}
-        }, timeout=25)
-        if res.status_code == 200:
-            return res.json().get('response', '').strip()
-    except Exception as e:
-        logging.debug(f"[ReplyAgent] Ollama generation fallback to template: {e}")
-    return ""
+    return hardware_profiler.generate_ai_text(
+        prompt=prompt,
+        config=config,
+        system_prompt=system_prompt,
+        temperature=0.3,
+        timeout=25.0,
+    )
 
 
 def draft_response_content(intent: str, recruiter_name: str, company: str, role: str,

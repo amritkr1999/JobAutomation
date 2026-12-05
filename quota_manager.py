@@ -12,6 +12,7 @@ import json
 import math
 from datetime import datetime, time as dtime
 import platform_utils
+import hardware_profiler
 
 BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
@@ -445,9 +446,11 @@ def get_wave_slice(portal_key):
     rem_waves = max(1, quotas["wave_info"]["remaining_waves_count"])
     target_slice = math.ceil(remaining / rem_waves)
 
-    # Respect the portal's safety run_limit
+    # Respect the portal's safety run_limit and host hardware batch cap
     run_limit = p["run_limit"]
-    return min(remaining, max(target_slice, run_limit))
+    raw_slice = min(remaining, max(target_slice, run_limit))
+    effective = hardware_profiler.get_effective_run_limit(raw_slice)
+    return effective if effective is not None else raw_slice
 
 
 def format_progress_bar(percent, width=10):

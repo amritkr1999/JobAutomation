@@ -16,6 +16,7 @@ import subprocess
 from datetime import datetime, timedelta
 
 import platform_utils
+import hardware_profiler
 import agent as email_agent
 import naukri_agent
 import instahyre_agent
@@ -590,6 +591,20 @@ def show_dashboard_status():
     if kw_summary["discovered_trending"]:
         print(f"   • Discovered Market Roles: {', '.join(kw_summary['discovered_trending'][:4])}")
     print(f"   • Full Report:             Run: python3 run_all.py --notify-keywords")
+
+    # 9. Adaptive Hardware & AI Scaling Profile
+    hw = hardware_profiler.get_adaptive_runtime_profile(config)
+    specs = hw["specs"]
+    active_model = hardware_profiler.resolve_ollama_model(config, hw)
+    thread_info = f"{hw['num_thread']} threads (~50% CPU)" if hw.get("num_thread") else "Auto"
+    batch_info = f"Max {hw['portal_batch_cap']}/run" if hw.get("portal_batch_cap") else "Full config cap"
+    print(f"\n🖥️ ADAPTIVE HARDWARE & AI PROFILE (hardware_profiler.py)")
+    print(f"   • Host Hardware:           {specs['total_ram_gb']} GB RAM | {specs['cpu_cores']} CPU threads | {specs['gpu_name']} | {specs['free_disk_gb']} GB free")
+    print(f"   • Active Scaling Tier:     {hw['tier']} ({hw['description']})")
+    print(f"   • Active AI Model:         {active_model} | Threads: {thread_info} | Keep-Alive: {hw['keep_alive']}")
+    print(f"   • Portal Run Pacing:       {batch_info}")
+    for w in hw["requirements"]["warnings"]:
+        print(f"   • Advisory:                {w}")
 
     print("\n" + "=" * 65 + "\n")
 

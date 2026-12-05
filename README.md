@@ -148,13 +148,19 @@ The setup wizard will automatically verify dependencies, initialize local folder
 
 > **New User / Windows Setup Note:** After running `python setup_wizard.py`, fill in your own details in `config.json` and `data/master_resume.json`, then run `python run_all.py --login-all` once to sign in to each portal. `platform_utils.py` automatically detects Chrome, Tesseract OCR, and `ffmpeg` on Windows (`msvcrt` locking + UTF-8 logging).
 
-### 4. Performance & Low-RAM Laptop Tuning (8 GB RAM / Windows / CPU-Only)
-The automation runs portals **strictly sequentially** (one Chrome instance at a time, closed before starting the next), so browser automation itself stays lightweight. The heaviest optional component is **Ollama (`llama3.1:8b`)**, which uses ~5–6 GB RAM while loaded:
-- **16 GB+ RAM laptops:** `llama3.1:8b` runs comfortably.
-- **8 GB RAM / CPU-only laptops (prevent lag or freezing):**
-  - Switch `"ollama.model"` in `config.json` to a smaller model like `"llama3.2:3b"` (~2 GB RAM) or `"llama3.2:1b"` (~1 GB RAM) — or **skip Ollama altogether** (all pipelines automatically use deterministic and template fallbacks if Ollama is not running).
-  - Set `OLLAMA_KEEP_ALIVE=2m` in your environment so Ollama unloads the model from RAM automatically 2 minutes after each run.
-  - Keep `"headless": true` in `config.json`, set `"enabled": false` on portals you don't use, and stop the web dashboard when idle (`0 MB RAM`).
+### 4. Adaptive Hardware Scaling & Minimum System Requirements
+The engine automatically inspects host specs at startup via [`hardware_profiler.py`](hardware_profiler.py) (`--status` and `setup_wizard.py`) and scales AI inference, CPU threads, RAM keep-alive, and per-wave batch sizes dynamically so every feature (AI emails, AI JD-tailored resumes, AI cover letters, and screening Q&A) runs smoothly without freezing modest laptops:
+
+- **Minimum Thresholds:** **4 GB RAM** (8 GB+ recommended for local LLMs), **2+ CPU threads**, and **5 GB free disk** (10 GB+ if pulling local models).
+- **Automatic Hardware Tiers (`ollama.auto_scale: true`):**
+  | Tier | Detected Hardware | Active Local Model | CPU Thread Cap | Context / Keep-Alive | Per-Wave Cap |
+  | :--- | :--- | :--- | :--- | :--- | :--- |
+  | **HIGH** | Apple Silicon / GPU >= 6 GB VRAM / >= 24 GB RAM | `llama3.1:8b` | Auto | `4096` / `10m` | Full config |
+  | **BALANCED** | 12–16 GB RAM CPU-only (e.g., Intel i5-8365U) | `llama3.2:3b` | `~50%` cores (`num_thread`) | `2048` / `2m` | `25` / run |
+  | **LIGHT** | 8–12 GB RAM CPU-only | `llama3.2:1b` | `~50%` cores (`num_thread`) | `1536` / `60s` | `15` / run |
+  | **MINIMAL** | < 8 GB RAM or tight disk | Cloud LLM (`ai_cloud`) / `1b` | `1–2` threads | `1024` / `30s` | `10` / run |
+- **Optional Zero-Load Cloud AI Fallback (`ai_cloud`):** On very low-spec laptops, set `"ai_cloud": {"provider": "groq", "api_key": "...", "prefer_cloud": true}` (or `"gemini"`) in `config.json` for instant AI email and resume tailoring with **0% local CPU/RAM usage**.
+- **Sequential Single-Browser Execution:** `run_all.py` runs portals one at a time (closing each headless Chrome context before opening the next) and stops the dashboard cleanly (`0 MB RAM`).
 
 ---
 

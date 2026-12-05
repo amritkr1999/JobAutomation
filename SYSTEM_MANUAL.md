@@ -639,6 +639,10 @@ graph TD
   - **Advisory File Locking**: Uses `fcntl.flock` on Unix (`/tmp`) and `msvcrt.locking` on Windows (`%TEMP%`) so multi-process guards work natively on both OSes.
   - **Portable Path & Binary Discovery**: Resolves `BASE_DIR` dynamically from the repository root, maps relative and copied macOS `JobAutomation/` paths on Windows, and auto-detects Chrome, Tesseract OCR, `ffmpeg`, and `yt-dlp` across macOS, Windows, and Linux.
   - **UTF-8 Stdio & Subprocess Handling**: Forces UTF-8 encoding (`errors='replace'`) across Windows consoles, `logging.FileHandler` logs, and dashboard/agent subprocess pipes to prevent `cp1252` emoji crashes.
+- **Adaptive Hardware Profiler & Unified AI Router ([`hardware_profiler.py`](file:///Users/amrit/Documents/JobAutomation/hardware_profiler.py))**:
+  - **Minimum Threshold Enforcement**: Validates at least **4 GB RAM** (8 GB+ recommended for local LLMs), **2+ CPU threads**, and **5 GB free disk** in `setup_wizard.py` and `run_all.py --status`.
+  - **Dynamic Tier Selection (`HIGH`, `BALANCED`, `LIGHT`, `MINIMAL`)**: Inspects CPU cores, RAM, Apple Silicon / NVIDIA GPU VRAM, and free disk space. On CPU-only laptops (e.g., 16 GB Intel i5), automatically selects lighter local models (`llama3.2:3b` or `llama3.2:1b` if pulled), caps Ollama `num_thread` to ~50% of CPU cores so the OS never freezes, reduces `num_ctx` (2048/1536), sets aggressive `keep_alive` RAM unloading (`2m`/`60s`), scales request timeouts, and paces per-wave portal batch caps via `quota_manager.py`.
+  - **Optional Cloud AI Hybrid (`ai_cloud`)**: Supports Groq, Gemini, or OpenAI-compatible endpoints as a fallback or primary (`prefer_cloud: true`) AI backend for ultra-low-spec laptops so all AI emails and JD-tailored resume summaries still run at full quality with zero local CPU/RAM overhead.
 
 ---
 
@@ -1477,6 +1481,7 @@ All personal, screening, credential, and portal parameters are centralized in [`
 ├── keyword_tracker.py                     # Keyword conversion yield & discovered roles tracker
 ├── quota_manager.py                       # Paced 5-wave daily quota management engine
 ├── notifier.py                            # Telegram Bot API, human-in-the-loop alerts & daemon
+├── hardware_profiler.py                   # Dynamic CPU/RAM/GPU tiering & adaptive AI router
 ├── platform_utils.py                      # Cross-platform Windows/macOS/Linux lock, path & binary utils
 ├── power_utils.py                         # Cross-platform display & sleep assertion controller
 │

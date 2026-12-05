@@ -87,6 +87,18 @@ def initialize_configurations():
         if example_config.exists():
             shutil.copy(example_config, config_file)
             print("✅ Created config.json from config.example.json.")
+            try:
+                import hardware_profiler
+                prof = hardware_profiler.get_adaptive_runtime_profile()
+                with open(config_file, "r", encoding="utf-8") as cf:
+                    cfg_data = json.load(cf)
+                cfg_data.setdefault("ollama", {})["model"] = prof["recommended_model"]
+                cfg_data["ollama"]["auto_scale"] = True
+                with open(config_file, "w", encoding="utf-8") as cf:
+                    json.dump(cfg_data, cf, indent=2)
+                print(f"   ⚙️ Auto-tuned ollama.model -> '{prof['recommended_model']}' for {prof['tier']} tier.")
+            except Exception:
+                pass
             print("   👉 Open config.json to fill in your personal search preferences & credentials.")
         else:
             print("⚠️ config.example.json not found.")
@@ -114,6 +126,41 @@ def initialize_configurations():
             shutil.copy(example_path, target_path)
             print(f"✅ Created templates/{target_name} from template.")
 
+def check_hardware_profile():
+    print("\n[5/5] Inspecting system hardware & adaptive AI tier...")
+    try:
+        import hardware_profiler
+        prof = hardware_profiler.get_adaptive_runtime_profile()
+        specs = prof["specs"]
+        reqs = prof["requirements"]
+
+        print(f"   • CPU Cores / Arch:   {specs['cpu_cores']} threads ({specs['arch']})")
+        print(f"   • System RAM:         {specs['total_ram_gb']} GB total (~{specs['available_ram_gb']} GB free)")
+        print(f"   • Accelerator:        {specs['gpu_name']}" + (f" ({specs['vram_gb']} GB)" if specs['has_gpu'] else ""))
+        print(f"   • Free Storage:       {specs['free_disk_gb']} GB")
+        print(f"   • Adaptive Tier:      {prof['tier']} — {prof['description']}")
+        print(f"   • Target AI Model:    {prof['recommended_model']} (keep_alive={prof['keep_alive']}, num_ctx={prof['num_ctx']})")
+
+        for b in reqs["blockers"]:
+            print(f"   ❌ Minimum Spec Gap: {b}")
+        for w in reqs["warnings"]:
+            print(f"   ⚠️ Advisory: {w}")
+
+        if not reqs["meets_minimum"]:
+            print("   👉 Tip: Configure 'ai_cloud' (Groq or Gemini API key) in config.json for zero-load AI generation.")
+        elif shutil.which("ollama"):
+            installed = hardware_profiler.get_installed_ollama_models()
+            rec = prof["recommended_model"]
+            if not any(m.lower().startswith(rec.split(":")[0].lower()) for m in installed):
+                ans = input(f"\nOllama detected, but '{rec}' is not pulled yet. Pull '{rec}' now? (y/n): ").strip().lower()
+                if ans == "y":
+                    subprocess.run(["ollama", "pull", rec], check=False)
+        else:
+            print(f"   ℹ️ Ollama CLI not found. Install Ollama and run `ollama pull {prof['recommended_model']}` (or set `ai_cloud` in config.json).")
+    except Exception as e:
+        print(f"⚠️ Hardware inspection notice: {e}")
+
+
 def final_summary():
     print_header("Setup Complete!")
     print("""
@@ -136,4 +183,5 @@ if __name__ == "__main__":
     check_dependencies()
     initialize_directories()
     initialize_configurations()
+    check_hardware_profile()
     final_summary()

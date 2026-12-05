@@ -34,6 +34,7 @@ import subprocess
 import time
 import tempfile
 import platform_utils
+import hardware_profiler
 import optimizer
 import intent_miner
 
@@ -200,28 +201,13 @@ def extract_text_from_file(file_path):
 
 
 def query_ollama(config, prompt, system_prompt="You are a professional technical recruiter and career assistant."):
-    host = config.get('ollama', {}).get('host', 'http://localhost:11434')
-    model = config.get('ollama', {}).get('model', 'llama3.1:8b')
-    url = f"{host.rstrip('/')}/api/generate"
-    
-    payload = {
-        "model": model,
-        "prompt": prompt,
-        "system": system_prompt,
-        "stream": False,
-        "options": {
-            "temperature": 0.2
-        }
-    }
-    
-    try:
-        response = requests.post(url, json=payload, timeout=60)
-        response.raise_for_status()
-        result = response.json()
-        return result.get('response', '')
-    except Exception as e:
-        logging.error(f"Ollama API request failed: {e}")
-        return ""
+    return hardware_profiler.generate_ai_text(
+        prompt=prompt,
+        config=config,
+        system_prompt=system_prompt,
+        temperature=0.2,
+        timeout=60.0,
+    )
 
 call_ollama = query_ollama
 

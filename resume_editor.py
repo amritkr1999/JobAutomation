@@ -30,6 +30,7 @@ from datetime import datetime
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import urllib.parse
 import platform_utils
+import hardware_profiler
 
 from resume_engine import (
     load_master_resume,
@@ -170,13 +171,10 @@ def generate_tailored_summary(master_data, role_title, key_reqs, jd_text="", pre
     if not base:
         base = summaries.get('default', '')
 
-    # Try local Ollama if available for ultra-personalized summary
+    # Try local Ollama or configured cloud AI for ultra-personalized summary
     try:
-        import requests
         cfg = platform_utils.load_runtime_config()
         ident = platform_utils.get_candidate_identity(cfg)
-        host = cfg.get('ollama', {}).get('host', 'http://localhost:11434')
-        model = cfg.get('ollama', {}).get('model', 'llama3.1:8b')
         prompt = f"""
 Candidate: {ident['full_name']}, {ident['total_experience']} experience as {role_title or 'Software Engineer'}.
 Target Role: {role_title}
@@ -185,14 +183,14 @@ Key Requirements: {', '.join(key_reqs[:6])}
 Write a high-impact, professional 2-3 sentence resume summary aligning the candidate's {ident['tech_stack']} achievements with these requirements.
 Keep under 50 words. Do NOT include company names or salary. Say "improving query performance" or "reducing query latency", NEVER "reducing query speeds". Return ONLY the summary text.
 """
-        resp = requests.post(
-            f"{host.rstrip('/')}/api/generate",
-            json={"model": model, "prompt": prompt, "stream": False, "options": {"temperature": 0.2}},
-            timeout=10
+        res_text = hardware_profiler.generate_ai_text(
+            prompt=prompt,
+            config=cfg,
+            temperature=0.2,
+            max_tokens=160,
+            timeout=12.0,
         )
-        if resp.status_code == 200:
-            res_text = resp.json().get('response', '').strip()
-            # Clean quotes
+        if res_text:
             res_text = re.sub(r'^["\']|["\']$', '', res_text).strip()
             if len(res_text) > 40:
                 return res_text

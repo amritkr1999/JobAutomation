@@ -483,7 +483,15 @@
       "provider": "callmebot"
     }
   },
+  "ai_cloud": {
+    "api_key": "",
+    "base_url": "",
+    "model": "",
+    "prefer_cloud": false,
+    "provider": ""
+  },
   "ollama": {
+    "auto_scale": true,
     "host": "http://localhost:11434",
     "model": "llama3.1:8b"
   },

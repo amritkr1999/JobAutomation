@@ -26,6 +26,7 @@ import requests
 from PIL import Image, ImageEnhance, ImageFilter
 import pytesseract
 import platform_utils
+import hardware_profiler
 
 # Configure pytesseract binary path if needed
 platform_utils.configure_pytesseract(pytesseract)
@@ -161,33 +162,24 @@ JSON Output:
 
 
 def extract_job_dna_with_ollama(config, text):
-    """Extract structured Job DNA using local Ollama model."""
-    host = config.get('ollama', {}).get('host', 'http://localhost:11434')
-    model = config.get('ollama', {}).get('model', 'llama3.1:8b')
-    url = f"{host.rstrip('/')}/api/generate"
-
+    """Extract structured Job DNA using local Ollama or configured hybrid AI model."""
     prompt = INTENT_EXTRACTION_PROMPT.format(text=text[:4500])
-    payload = {
-        "model": model,
-        "prompt": prompt,
-        "stream": False,
-        "options": {
-            "temperature": 0.1
-        }
-    }
-
     try:
-        res = requests.post(url, json=payload, timeout=40)
-        res.raise_for_status()
-        raw_out = res.json().get('response', '')
-        # Parse JSON
-        m = re.search(r'\{.*\}', raw_out, re.DOTALL)
-        if m:
-            return json.loads(m.group(0))
-        return json.loads(raw_out)
+        raw_out = hardware_profiler.generate_ai_text(
+            prompt=prompt,
+            config=config,
+            temperature=0.1,
+            json_mode=True,
+            timeout=40.0,
+        )
+        if raw_out:
+            m = re.search(r'\{.*\}', raw_out, re.DOTALL)
+            if m:
+                return json.loads(m.group(0))
+            return json.loads(raw_out)
     except Exception as e:
         logging.debug(f"[IntentMiner] Ollama deep extraction unavailable or timed out: {e}")
-        return fallback_heuristic_extraction(text)
+    return fallback_heuristic_extraction(text)
 
 
 def fallback_heuristic_extraction(text):

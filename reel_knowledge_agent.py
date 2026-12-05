@@ -48,6 +48,7 @@ from typing import Dict, List, Any, Optional, Tuple
 from PIL import Image, ImageEnhance, ImageFilter
 import pytesseract
 import platform_utils
+import hardware_profiler
 
 platform_utils.configure_pytesseract(pytesseract)
 
@@ -453,20 +454,18 @@ def extract_knowledge_with_ollama(transcript: str, config: Dict[str, Any]) -> Op
     user_prompt = f"REEL TRANSCRIPT:\n\"\"\"\n{transcript}\n\"\"\"\n\nSynthesize into JSON:"
 
     try:
-        url = f"{host}/api/generate"
-        payload = {
-            "model": model,
-            "prompt": user_prompt,
-            "system": system_prompt,
-            "format": "json",
-            "stream": False,
-            "options": {"temperature": 0.1, "num_predict": 700}
-        }
-        res = requests.post(url, json=payload, timeout=45)
-        if res.status_code == 200:
-            raw_resp = res.json().get("response", "").strip()
-            data = json.loads(raw_resp)
-            return data
+        raw_resp = hardware_profiler.generate_ai_text(
+            prompt=user_prompt,
+            config=config,
+            system_prompt=system_prompt,
+            temperature=0.1,
+            max_tokens=700,
+            json_mode=True,
+            timeout=45.0,
+        )
+        if raw_resp:
+            m = re.search(r'\{.*\}', raw_resp, re.DOTALL)
+            return json.loads(m.group(0) if m else raw_resp)
     except Exception as e:
         logger.debug(f"Ollama knowledge extraction skipped/error: {e}")
 

@@ -22,6 +22,7 @@ from typing import Optional, List, Dict, Any, Union
 
 import requests
 import platform_utils
+import hardware_profiler
 import qa_memory
 
 BASE_DIR = platform_utils.get_base_dir(__file__)
@@ -349,31 +350,23 @@ def query_ai_for_answer(question_text: str, options: Optional[List[str]] = None,
 
     user_prompt = f"Question: {question_text}\n{opts_prompt}Answer:"
 
-    try:
-        url = f"{host}/api/generate"
-        payload = {
-            "model": model,
-            "prompt": user_prompt,
-            "system": system_prompt,
-            "stream": False,
-            "options": {
-                "temperature": 0.1,
-                "num_predict": 140
-            }
-        }
-        res = requests.post(url, json=payload, timeout=timeout)
-        if res.status_code == 200:
-            raw_text = res.json().get("response", "").strip()
-            clean_text = " ".join(line.strip() for line in raw_text.strip('"\'').splitlines() if line.strip())
-            if clean_text:
-                if options:
-                    matched = pick_best_option(clean_text, options)
-                    if matched:
-                        return matched
-                    return options[0]
-                return clean_text
-    except Exception as e:
-        logging.debug(f"[AI Solver] Local LLM query skipped or timed out: {e}")
+    raw_text = hardware_profiler.generate_ai_text(
+        prompt=user_prompt,
+        config=config,
+        system_prompt=system_prompt,
+        temperature=0.1,
+        max_tokens=140,
+        timeout=timeout,
+    )
+    if raw_text:
+        clean_text = " ".join(line.strip() for line in raw_text.strip('"\'').splitlines() if line.strip())
+        if clean_text:
+            if options:
+                matched = pick_best_option(clean_text, options)
+                if matched:
+                    return matched
+                return options[0]
+            return clean_text
 
     return None
 

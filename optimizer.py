@@ -19,6 +19,7 @@ from datetime import datetime
 from collections import Counter
 
 import platform_utils
+import hardware_profiler
 
 BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
@@ -469,29 +470,13 @@ def score_lead_relevance(job_title, content_text="", company_name="", recruiter_
 # -------------------------------------------------------------------------
 
 def query_ollama_safe(config, prompt, timeout=12):
-    """Execute non-blocking query to local Ollama LLM for query synthesis."""
-    try:
-        import urllib.request
-        host = config.get('ollama', {}).get('host', 'http://localhost:11434')
-        model = config.get('ollama', {}).get('model', 'llama3.1:8b')
-        url = f"{host.rstrip('/')}/api/generate"
-        payload = {
-            "model": model,
-            "prompt": prompt,
-            "stream": False,
-            "options": {"temperature": 0.4}
-        }
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode('utf-8'),
-            headers={'Content-Type': 'application/json'}
-        )
-        with urllib.request.urlopen(req, timeout=timeout) as response:
-            res_data = json.loads(response.read().decode('utf-8'))
-            return res_data.get('response', '').strip()
-    except Exception as e:
-        logging.debug(f"[Optimizer] Local Ollama synthesis unavailable: {e}")
-        return ""
+    """Execute non-blocking query via hardware-aware AI router for query synthesis."""
+    return hardware_profiler.generate_ai_text(
+        prompt=prompt,
+        config=config,
+        temperature=0.4,
+        timeout=float(timeout),
+    )
 
 
 def synthesize_llm_queries(config, top_keywords, champion_queries, count=5):
