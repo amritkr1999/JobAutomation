@@ -13,7 +13,9 @@ import sys
 import tempfile
 import unittest
 from datetime import datetime
+from pathlib import Path
 
+import platform_utils
 import ats_bridge
 import forms_agent
 import agent as email_agent
@@ -181,20 +183,20 @@ class TestFormsEngine(unittest.TestCase):
         </body>
         </html>
         """
-        with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as f:
+        with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as f:
             f.write(mock_html)
             mock_file_path = f.name
 
         try:
             from playwright.sync_api import sync_playwright
-            chrome_path = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+            chrome_path = platform_utils.resolve_chrome_executable()
             with sync_playwright() as p:
                 launch_kwargs = {"headless": True}
-                if os.path.exists(chrome_path):
+                if chrome_path and os.path.exists(chrome_path):
                     launch_kwargs["executable_path"] = chrome_path
                 browser = p.chromium.launch(**launch_kwargs)
                 page = browser.new_page()
-                page.goto(f"file://{mock_file_path}")
+                page.goto(Path(mock_file_path).as_uri())
 
                 solver = forms_agent.GoogleFormsSolver(
                     page, self.config, dry_run=False, review_mode=False
@@ -266,20 +268,20 @@ class TestFormsEngine(unittest.TestCase):
         </body>
         </html>
         """
-        with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as f:
+        with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as f:
             f.write(mock_html)
             mock_file_path = f.name
 
         try:
             from playwright.sync_api import sync_playwright
-            chrome_path = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+            chrome_path = platform_utils.resolve_chrome_executable()
             with sync_playwright() as p:
                 launch_kwargs = {"headless": True}
-                if os.path.exists(chrome_path):
+                if chrome_path and os.path.exists(chrome_path):
                     launch_kwargs["executable_path"] = chrome_path
                 browser = p.chromium.launch(**launch_kwargs)
                 page = browser.new_page()
-                page.goto(f"file://{mock_file_path}")
+                page.goto(Path(mock_file_path).as_uri())
 
                 solver = forms_agent.MicrosoftFormsSolver(
                     page, self.config, dry_run=False, review_mode=False

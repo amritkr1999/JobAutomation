@@ -12,8 +12,9 @@ import json
 import re
 from datetime import datetime, timedelta
 from collections import defaultdict
+import platform_utils
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 LOGS_DIR = os.path.join(BASE_DIR, 'logs')
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 
@@ -28,11 +29,14 @@ def load_config():
     return {}
 
 
-def scan_recent_platform_issues(max_lines=6000):
+def scan_recent_platform_issues(max_lines=4000, today_str=None):
     """
-    Parse recent automation.log and daily_cron_stdout.log lines to detect active
-    runtime obstacles, warnings, timeouts, and rate limits per platform.
+    Parse today's recent automation.log and daily_cron_stdout.log lines to detect active
+    runtime obstacles, auth expirations, warnings, timeouts, and rate limits per platform.
     """
+    if today_str is None:
+        today_str = datetime.now().strftime("%Y-%m-%d")
+
     issues_by_platform = defaultdict(list)
     log_files = [
         os.path.join(LOGS_DIR, 'automation.log'),
@@ -48,10 +52,32 @@ def scan_recent_platform_issues(max_lines=6000):
             except Exception:
                 pass
 
+    auth_patterns = (
+        ('naukri', '[Naukri]', '--login-naukri'),
+        ('instahyre', '[Instahyre]', '--login-instahyre'),
+        ('linkedin', '[LinkedIn]', '--login-linkedin'),
+        ('indeed', '[Indeed]', '--login-indeed'),
+        ('shine', '[Shine]', '--login-shine'),
+        ('wellfound', '[Wellfound]', '--login-wellfound'),
+        ('foundit', '[Foundit]', '--login-foundit'),
+        ('jobgether', '[Jobgether]', '--login-jobgether'),
+    )
+
     for line in recent_lines:
         line_clean = line.strip()
         if not line_clean:
             continue
+        # Only count timestamped lines from today so resolved issues don't linger
+        if re.match(r'^\d{4}-\d{2}-\d{2}', line_clean) and not line_clean.startswith(today_str):
+            continue
+
+        # Universal auth & network checks across all portals
+        for pkey, tag, flag in auth_patterns:
+            if tag in line_clean:
+                if any(k in line_clean for k in ('Session expired in headless mode', 'Timed out waiting for', 'Authentication required', 'Cannot proceed without an authenticated')):
+                    issues_by_platform[pkey].append(f"Authentication session expired (run: python3 run_all.py {flag})")
+                elif 'ERR_INTERNET_DISCONNECTED' in line_clean or 'ERR_NETWORK_CHANGED' in line_clean:
+                    issues_by_platform[pkey].append("Network connectivity drop during navigation")
 
         # Naukri
         if '[Naukri]' in line_clean or '[Naukri Chatbot]' in line_clean:
@@ -64,21 +90,19 @@ def scan_recent_platform_issues(max_lines=6000):
         if '[Instahyre]' in line_clean:
             if 'No opportunity items found' in line_clean:
                 issues_by_platform['instahyre'].append("0 employer opportunities currently matching candidate profile")
-            elif 'Cannot proceed without an authenticated' in line_clean:
-                issues_by_platform['instahyre'].append("Authentication session expired")
 
         # LinkedIn
         if '[LinkedIn' in line_clean:
             if 'Found 0 job cards' in line_clean:
-                issues_by_platform['linkedin'].append("Search filter returned 0 Easy Apply job cards (past 24h filter too strict)")
+                issues_by_platform['linkedin'].append("Search filter returned 0 Easy Apply job cards")
             elif 'unusual search traffic' in line_clean or 'search activity on your account has been paused' in line_clean:
                 issues_by_platform['linkedin'].append("Search traffic temporarily paused by LinkedIn anti-bot detection")
             elif 'Another LinkedIn Automation instance is already running' in line_clean:
-                issues_by_platform['linkedin'].append("Concurrent lock active: previous sweep still executing or lock stale")
+                issues_by_platform['linkedin'].append("Concurrent lock active: previous sweep still executing")
             elif 'Target page, context or browser has been closed' in line_clean:
-                issues_by_platform['linkedin'].append("Browser context terminated unexpectedly during 66-city loop")
+                issues_by_platform['linkedin'].append("Browser context terminated unexpectedly")
             elif 'Acceptance Rate Notice' in line_clean:
-                issues_by_platform['li_connect'].append("Connection acceptance rate low; anti-ban weekly safe cap strictly active")
+                issues_by_platform['li_connect'].append("Connection acceptance rate low; anti-ban weekly safe cap active")
 
         # Indeed
         if '[Indeed]' in line_clean:
@@ -87,8 +111,8 @@ def scan_recent_platform_issues(max_lines=6000):
 
         # Shine
         if '[Shine]' in line_clean:
-            if 'Timeout 2000ms exceeded' in line_clean:
-                issues_by_platform['shine'].append("Drawer scroll timeout (card skipped after 2000ms delay)")
+            if 'Timeout 2000ms exceeded' in line_clean or 'Timeout 4000ms exceeded' in line_clean:
+                issues_by_platform['shine'].append("Drawer scroll timeout while processing job cards")
 
         # Wellfound
         if '[Wellfound]' in line_clean:
@@ -102,8 +126,8 @@ def scan_recent_platform_issues(max_lines=6000):
 
         # Jobgether
         if '[Jobgether]' in line_clean:
-            if 'potential listings' in line_clean:
-                issues_by_platform['jobgether'].append("Aggregator listings found but 100% redirect externally to third-party ATS")
+            if 'Found 0 visible offer' in line_clean:
+                issues_by_platform['jobgether'].append("No matching remote offers found for query")
 
         # Greenhouse
         if 'greenhouse' in line_clean.lower():
@@ -120,7 +144,7 @@ def scan_recent_platform_issues(max_lines=6000):
                 issues_by_platform['workday'].append(f"Stepper wizard stopped at Step 1 mandatory fields on {target_comp}")
 
         # Cold Email
-        if '[Cold Email]' in line_clean:
+        if '[ColdEmail]' in line_clean or '[Cold Email]' in line_clean:
             if 'queue is empty' in line_clean.lower() or '0 pending' in line_clean.lower():
                 issues_by_platform['cold_email'].append("Cold email queue empty: awaiting recruiter harvester or dropzone tickets")
 
@@ -154,7 +178,7 @@ def get_live_diagnostics(today_str=None):
         today_str = datetime.now().strftime("%Y-%m-%d")
 
     config = load_config()
-    detected_issues = scan_recent_platform_issues()
+    detected_issues = scan_recent_platform_issues(today_str=today_str)
 
     # Define all 13 pipelines with specifications & overcoming intelligence
     platform_definitions = [
@@ -319,11 +343,11 @@ def get_live_diagnostics(today_str=None):
             "file": "greenhouse_applied_jobs.json",
             "obj_key": "applied_jobs",
             "status_keys": ("APPLIED", "SUBMITTED"),
-            "limit": 0,
+            "limit": config.get("greenhouse", {}).get("daily_apply_limit", 25),
             "expected_real_capacity": 0,
             "is_downstream": True,
             "quick_action": "apply_greenhouse",
-            "root_cause": "Downstream ATS Fulfillment Handler: Executes on-demand whenever external Greenhouse application links are routed from LinkedIn, Jobgether, or dropzone.",
+            "root_cause": "Two-Stage ATS Fulfillment Handler: Drains captured Greenhouse links from portals/LinkedIn/Dropzone first, then sweeps target_boards to fill daily quota.",
             "how_to_overcome": [
                 "LinkedIn and Jobgether external job posts now automatically route to Greenhouse via ATS Bridge.",
                 "Drop company Greenhouse job URLs into dropzone/ for immediate automated form submission."
@@ -337,11 +361,11 @@ def get_live_diagnostics(today_str=None):
             "file": "workday_applied_jobs.json",
             "obj_key": "applied_jobs",
             "status_keys": ("APPLIED", "SUBMITTED"),
-            "limit": 0,
+            "limit": config.get("workday", {}).get("daily_apply_limit", 20),
             "expected_real_capacity": 0,
             "is_downstream": True,
             "quick_action": "apply_workday",
-            "root_cause": "Downstream ATS Fulfillment Handler: Executes on-demand whenever external Workday application links are routed from LinkedIn, Jobgether, or dropzone.",
+            "root_cause": "Two-Stage ATS Fulfillment Handler: Drains captured Workday links from portals/LinkedIn/Dropzone first, then sweeps target_portals to fill daily quota.",
             "how_to_overcome": [
                 "LinkedIn external apply cards now automatically capture and route Workday job links.",
                 "Review any step-1 questions in Bot Debugger and add answers to QA Memory Bank."
@@ -355,11 +379,11 @@ def get_live_diagnostics(today_str=None):
             "file": "forms_applied.json",
             "obj_key": "applied_forms",
             "status_keys": ("APPLIED", "SUBMITTED"),
-            "limit": 0,
+            "limit": config.get("forms", {}).get("daily_apply_limit", 25),
             "expected_real_capacity": 0,
             "is_downstream": True,
             "quick_action": "apply_forms",
-            "root_cause": "Downstream Forms Fulfillment Handler: Executes on-demand whenever Google Forms or MS Forms links are routed from LinkedIn posts or dropzone/forms/.",
+            "root_cause": "Event-Driven Forms Fulfillment Handler: Automatically fills any Google Forms or MS Forms links routed from job boards, LinkedIn posts, or Dropzone.",
             "how_to_overcome": [
                 "Drop recruiter Google Form links into dropzone/forms/ for automated multi-page form filling."
             ]
@@ -460,10 +484,29 @@ def get_live_diagnostics(today_str=None):
             total_theoretical_cap += limit
             total_real_capacity += p["expected_real_capacity"]
 
+        # Check persistent login_verified flag in ledger
+        login_verified_flag = True
+        try:
+            fpath_check = os.path.join(LOGS_DIR, p["file"])
+            if os.path.exists(fpath_check):
+                with open(fpath_check, 'r', encoding='utf-8') as lf_chk:
+                    ldata_chk = json.load(lf_chk)
+                if isinstance(ldata_chk, dict) and ldata_chk.get("login_verified") is False:
+                    login_verified_flag = False
+        except Exception:
+            pass
+
         # Determine Health & Bottleneck Status
         p_issues = detected_issues.get(pkey, [])
+        if today_applied > 0 and login_verified_flag:
+            p_issues = [iss for iss in p_issues if "Authentication session expired" not in iss]
+        has_auth_issue = (not login_verified_flag) or any("Authentication session expired" in iss for iss in p_issues)
 
-        if is_downstream:
+        if has_auth_issue and today_applied == 0:
+            status = 'BLOCKED'
+            status_label = 'Auth Session Expired'
+            status_color = 'rose'
+        elif is_downstream:
             if today_applied > 0:
                 status = 'OPTIMAL'
                 status_label = 'Active Processing'
@@ -472,7 +515,7 @@ def get_live_diagnostics(today_str=None):
                 status = 'OPTIMAL'
                 status_label = 'Ready (On-Demand)'
                 status_color = 'indigo'
-        elif pkey == 'indeed' and today_applied >= limit:
+        elif today_applied >= limit and limit > 0:
             status = 'OPTIMAL'
             status_label = '100% Quota Satisfied'
             status_color = 'emerald'
@@ -490,12 +533,16 @@ def get_live_diagnostics(today_str=None):
             status_color = 'slate'
         elif pkey == 'linkedin' and today_applied <= 1:
             status = 'BOTTLENECKED'
-            status_label = 'Filter Reconfigured'
+            status_label = 'SDUI / Filter Constrained'
             status_color = 'amber'
         elif pkey == 'li_connect':
             status = 'THROTTLED'
             status_label = 'Safe Paced (Anti-Ban)'
             status_color = 'indigo'
+        elif today_applied == 0 and this_week_applies == 0:
+            status = 'BLOCKED'
+            status_label = 'Zero Volume (7d Stalled)'
+            status_color = 'rose'
         else:
             status = 'BOTTLENECKED'
             status_label = 'Capacity Bottlenecked'

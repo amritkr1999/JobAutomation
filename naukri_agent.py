@@ -19,10 +19,11 @@ from urllib.parse import quote_plus
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
 
 # Import shared utilities from existing email/PDF agent
+import platform_utils
 import agent as email_agent
 import qa_memory
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 
 
@@ -90,7 +91,7 @@ def count_applies_today(ledger):
 def ensure_master_resume_pdf(config):
     """Generate a fresh Master Resume PDF using agent.py so Naukri gets an updated file timestamp."""
     paths = config.get('paths', {})
-    output_dir = os.path.expanduser(paths.get('output', '~/Documents/JobAutomation/output'))
+    output_dir = platform_utils.resolve_path(paths.get('output'), 'output', BASE_DIR)
     os.makedirs(output_dir, exist_ok=True)
     master_pdf_path = os.path.join(output_dir, 'AMRIT_KUMAR_Resume.pdf')
 
@@ -124,24 +125,22 @@ def cleanup_stale_chrome_locks(profile_dir):
 def launch_naukri_browser(playwright, config, force_headed=False):
     """Launch a persistent Google Chrome context dedicated to Naukri automation."""
     naukri_cfg = config.get('naukri', {})
-    profile_dir = os.path.expanduser(
-        naukri_cfg.get('browser_profile_dir', '~/Documents/JobAutomation/browser_profile/naukri')
+    profile_dir = platform_utils.resolve_path(
+        naukri_cfg.get('browser_profile_dir'),
+        'browser_profile/naukri',
+        BASE_DIR
     )
     os.makedirs(profile_dir, exist_ok=True)
     cleanup_stale_chrome_locks(profile_dir)
 
-    chrome_exec = naukri_cfg.get('chrome_executable', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    chrome_exec = platform_utils.resolve_chrome_executable(naukri_cfg.get('chrome_executable'))
     headless = False if force_headed else bool(naukri_cfg.get('headless', False))
 
     launch_kwargs = {
         "user_data_dir": profile_dir,
         "headless": headless,
         "viewport": {"width": 1440, "height": 900},
-        "user_agent": (
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/131.0.0.0 Safari/537.36"
-        ),
+        "user_agent": platform_utils.get_browser_user_agent(),
         "args": [
             "--disable-blink-features=AutomationControlled",
             "--disable-infobars",
@@ -152,7 +151,7 @@ def launch_naukri_browser(playwright, config, force_headed=False):
     if os.environ.get("JOB_AUTO_OFFSCREEN") == "1" or naukri_cfg.get("offscreen", False):
         launch_kwargs["args"].append("--window-position=-3000,-3000")
 
-    if os.path.exists(chrome_exec):
+    if chrome_exec and os.path.exists(chrome_exec):
         launch_kwargs["executable_path"] = chrome_exec
 
     context = playwright.chromium.launch_persistent_context(**launch_kwargs)
@@ -165,6 +164,16 @@ def launch_naukri_browser(playwright, config, force_headed=False):
 def is_logged_in_to_naukri(page):
     """Check whether the current Naukri page represents an authenticated user session."""
     url = (page.url or "").lower()
+
+    # Check persistent Naukri auth cookies (handles Google SSO where tab stays on nlogin briefly)
+    try:
+        cookies = page.context.cookies()
+        naukri_auth_cookies = {"MYNAUKRI[UNID]", "nauk_cs", "nauk_ps", "NKWAP"}
+        if any(c.get("name") in naukri_auth_cookies and c.get("value") and "naukri.com" in (c.get("domain") or "") for c in cookies):
+            return True
+    except Exception:
+        pass
+
     if "nlogin/login" in url or "login" in url.split("?")[0]:
         return False
 
@@ -215,14 +224,23 @@ def ensure_logged_in(page, interactive_wait_seconds=300):
 
     human_delay(2.5, 4.0)
 
-    if is_logged_in_to_naukri(page):
-        logging.info("[Naukri] Active Naukri session confirmed!")
-        return True
+    for p in list(page.context.pages):
+        try:
+            if is_logged_in_to_naukri(p):
+                logging.info("[Naukri] Active Naukri session confirmed!")
+                return True
+        except Exception:
+            pass
+
+    if interactive_wait_seconds <= 0:
+        logging.error("[Naukri] Session expired in headless mode. Run: python3 run_all.py --login-naukri")
+        notify_macos("Naukri Login Expired", "Session expired. Run: python3 run_all.py --login-naukri", is_urgent=True)
+        return False
 
     msg = "Please log in to your Naukri.com account in the opened Chrome window. Session will be saved automatically."
     logging.warning(f"[Naukri] Not logged in yet. {msg}")
     print(f"\n[ACTION REQUIRED] {msg}\nWaiting up to {interactive_wait_seconds} seconds for login...")
-    notify_macos("Naukri Automation", "Please log in once in the opened Chrome window.")
+    notify_macos("Naukri Automation", "Please log in once in the opened Chrome window.", is_urgent=True)
 
     try:
         if "naukri.com" not in (page.url or ""):
@@ -234,11 +252,12 @@ def ensure_logged_in(page, interactive_wait_seconds=300):
     while time.time() - start_time < interactive_wait_seconds:
         time.sleep(3)
         try:
-            if is_logged_in_to_naukri(page):
-                logging.info("[Naukri] Login detected! Saving persistent session.")
-                print("[SUCCESS] Naukri login detected and saved to persistent Chrome profile!")
-                human_delay(2.0, 3.5)
-                return True
+            for p in list(page.context.pages):
+                if is_logged_in_to_naukri(p):
+                    logging.info("[Naukri] Login detected! Saving persistent session.")
+                    print("[SUCCESS] Naukri login detected and saved to persistent Chrome profile!")
+                    human_delay(2.0, 3.5)
+                    return True
         except Exception:
             pass
 
@@ -700,6 +719,31 @@ def handle_naukri_chatbot(page, config):
                         break
             except Exception:
                 pass
+
+        # Special handling for confidential PAN requests or Resume File Upload prompts
+        if any(k in q_lower for k in ("pan number", "pan card", "enter pan")):
+            pan_val = config.get("naukri", {}).get("qa_bank", {}).get("pan_number", "")
+            if not pan_val:
+                logging.warning(f"[Naukri Chatbot] Job requires confidential PAN ('{question_text[:60]}'). Skipping safely.")
+                return False
+
+        if any(k in q_lower for k in ("upload your resume", "upload cv", "attach resume", "please upload")):
+            uploaded = False
+            try:
+                file_inp = page.locator(".chatbot_DrawerContentWrapper input[type='file'], input[type='file']").first
+                if file_inp.count() > 0:
+                    master_pdf = ensure_master_resume_pdf(config)
+                    if os.path.exists(master_pdf):
+                        file_inp.set_input_files(master_pdf, timeout=10000)
+                        uploaded = True
+                        logging.info(f"[Naukri Chatbot] Uploaded resume PDF for '{question_text[:50]}'.")
+                        human_delay(1.5, 2.5)
+            except Exception as ue:
+                logging.debug(f"[Naukri Chatbot] File upload attempt notice: {ue}")
+            if not uploaded:
+                logging.warning(f"[Naukri Chatbot] Unhandled file upload prompt '{question_text[:60]}'. Exiting chatbot loop cleanly.")
+                return False
+            continue
 
         answer = resolve_chatbot_answer(question_text, option_labels, config)
         logging.info(f"[Naukri Chatbot] Q{step+1}: '{question_text[:70]}' -> Answer: '{answer}'")
@@ -1198,23 +1242,21 @@ def run_naukri_auto_apply(context, page, config, ledger, logs_dir, max_applies_o
 
 def run_naukri_pipeline(mode="all", max_applies=None, force_headed=False, interactive_login=True):
     """Main entry point for Naukri profile refresh and auto-apply pipeline."""
-    import fcntl
-    lock_path = "/tmp/naukri_automation_agent.lock"
-    lock_file = open(lock_path, "w")
-    try:
-        fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except (BlockingIOError, IOError):
+    lock_path = platform_utils.get_lock_path("naukri_automation_agent.lock")
+    lock_file = platform_utils.acquire_nonblocking_lock(lock_path)
+    if lock_file is None:
         print("Another Naukri Automation instance is already running. Skipping concurrent execution.")
         return False
 
     config = email_agent.load_config()
     paths = config.get('paths', {})
-    logs_dir = os.path.expanduser(paths.get('logs', '~/Documents/JobAutomation/logs'))
+    logs_dir = platform_utils.resolve_path(paths.get('logs'), 'logs', BASE_DIR)
     email_agent.setup_logging(logs_dir)
 
     naukri_cfg = config.get('naukri', {})
     if not naukri_cfg.get('enabled', True):
         logging.info("[Naukri] Naukri automation is disabled in config.json.")
+        platform_utils.release_lock(lock_file)
         return False
 
     ledger = load_naukri_ledger(logs_dir)
@@ -1222,15 +1264,23 @@ def run_naukri_pipeline(mode="all", max_applies=None, force_headed=False, intera
         ledger["last_daily_auto_run_date"] = datetime.now().strftime("%Y-%m-%d")
         save_naukri_ledger(logs_dir, ledger)
 
+    is_headed = force_headed or (mode == "login")
+    is_headless = False if is_headed else bool(naukri_cfg.get('headless', False))
+
     with sync_playwright() as p:
-        context = launch_naukri_browser(p, config, force_headed=force_headed or (mode == "login"))
+        context = launch_naukri_browser(p, config, force_headed=is_headed)
         try:
             page = context.pages[0] if context.pages else context.new_page()
 
-            wait_secs = 300 if (interactive_login or mode == "login") else 15
+            wait_secs = 0 if is_headless else (300 if (interactive_login or mode == "login") else 15)
             if not ensure_logged_in(page, interactive_wait_seconds=wait_secs):
-                logging.error("[Naukri] Cannot proceed without an authenticated Naukri session. Run: python3 naukri_agent.py --mode login")
+                ledger["login_verified"] = False
+                save_naukri_ledger(logs_dir, ledger)
+                logging.error("[Naukri] Cannot proceed without an authenticated Naukri session. Run: python3 run_all.py --login-naukri")
                 return False
+
+            ledger["login_verified"] = True
+            save_naukri_ledger(logs_dir, ledger)
 
             if mode == "login":
                 logging.info("[Naukri] Login verification complete! Persistent profile is ready.")
@@ -1258,8 +1308,7 @@ def run_naukri_pipeline(mode="all", max_applies=None, force_headed=False, intera
             except Exception:
                 pass
             try:
-                fcntl.flock(lock_file, fcntl.LOCK_UN)
-                lock_file.close()
+                platform_utils.release_lock(lock_file)
             except Exception:
                 pass
 

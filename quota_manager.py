@@ -11,8 +11,9 @@ import sys
 import json
 import math
 from datetime import datetime, time as dtime
+import platform_utils
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 LOGS_DIR = os.path.join(BASE_DIR, 'logs')
 
@@ -361,9 +362,9 @@ def get_all_quotas(today_str=None):
             )
 
         is_downstream = p.get("is_downstream", False)
-        remaining = 0 if is_downstream else max(0, limit - applied)
-        percent = 100.0 if is_downstream else (round((applied / limit * 100.0), 1) if limit > 0 else 100.0)
-        completed = True if is_downstream else (applied >= limit)
+        remaining = max(0, limit - applied)
+        percent = round((applied / limit * 100.0), 1) if limit > 0 else 100.0
+        completed = (applied >= limit)
 
         p_stat = {
             "key": key,
@@ -372,7 +373,7 @@ def get_all_quotas(today_str=None):
             "category": p["category"],
             "icon": p["icon"],
             "applied": applied,
-            "limit": limit if not is_downstream else applied,
+            "limit": limit,
             "run_limit": p["run_limit"],
             "remaining": remaining,
             "percent": percent,

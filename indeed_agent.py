@@ -17,12 +17,13 @@ from urllib.parse import quote_plus
 
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
 
+import platform_utils
 import agent as email_agent
 import naukri_agent
 import power_utils
 from power_utils import MacKeepAwake
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 
 
@@ -86,13 +87,15 @@ def count_applies_today(ledger):
 def launch_indeed_browser(playwright, config, force_headed=False):
     """Launch a persistent Google Chrome context dedicated to Indeed automation."""
     ind_cfg = config.get('indeed', {})
-    profile_dir = os.path.expanduser(
-        ind_cfg.get('browser_profile_dir', '~/Documents/JobAutomation/browser_profile/indeed')
+    profile_dir = platform_utils.resolve_path(
+        ind_cfg.get('browser_profile_dir'),
+        'browser_profile/indeed',
+        BASE_DIR
     )
     os.makedirs(profile_dir, exist_ok=True)
     naukri_agent.cleanup_stale_chrome_locks(profile_dir)
 
-    chrome_exec = ind_cfg.get('chrome_executable', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    chrome_exec = platform_utils.resolve_chrome_executable(ind_cfg.get('chrome_executable'))
     headless = False if force_headed else bool(ind_cfg.get('headless', False))
     if force_headed:
         headless = False
@@ -101,11 +104,7 @@ def launch_indeed_browser(playwright, config, force_headed=False):
         "user_data_dir": profile_dir,
         "headless": headless,
         "viewport": {"width": 1440, "height": 900},
-        "user_agent": (
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/131.0.0.0 Safari/537.36"
-        ),
+        "user_agent": platform_utils.get_browser_user_agent(),
         "args": [
             "--disable-blink-features=AutomationControlled",
             "--disable-infobars",
@@ -116,7 +115,7 @@ def launch_indeed_browser(playwright, config, force_headed=False):
     if not force_headed and (os.environ.get("JOB_AUTO_OFFSCREEN") == "1" or ind_cfg.get("offscreen", False)):
         launch_kwargs["args"].append("--window-position=-3000,-3000")
 
-    if os.path.exists(chrome_exec):
+    if chrome_exec and os.path.exists(chrome_exec):
         launch_kwargs["executable_path"] = chrome_exec
 
     context = playwright.chromium.launch_persistent_context(**launch_kwargs)
@@ -195,6 +194,11 @@ def ensure_logged_in(page, interactive_wait_seconds=300):
                 return True
         except Exception:
             pass
+
+    if interactive_wait_seconds <= 0:
+        logging.error("[Indeed] Session expired in headless mode. Run: python3 run_all.py --login-indeed")
+        notify_macos("Indeed Login Expired", "Session expired. Run: python3 run_all.py --login-indeed", is_urgent=True)
+        return False
 
     print("\n" + "=" * 65)
     print("  [ACTION REQUIRED] PLEASE LOG IN TO INDEED IN CHROME")
@@ -721,11 +725,12 @@ def run_indeed_pipeline(mode="apply", max_applies=None, force_headed=False):
         logging.info("[Indeed] Indeed agent is disabled in config.json.")
         return
 
-    logs_dir = os.path.expanduser(config.get("paths", {}).get("logs", "~/Documents/JobAutomation/logs"))
+    logs_dir = platform_utils.resolve_path(config.get("paths", {}).get("logs"), "logs", BASE_DIR)
     ledger = load_indeed_ledger(logs_dir)
 
     needs_initial_login = not ledger.get("login_verified", False)
-    is_headed = force_headed or (mode == "login") or needs_initial_login
+    is_headed = force_headed or (mode == "login") or (needs_initial_login and sys.stdin.isatty())
+    is_headless = False if is_headed else bool(ind_cfg.get("headless", False))
 
     try:
         with sync_playwright() as playwright:
@@ -737,9 +742,11 @@ def run_indeed_pipeline(mode="apply", max_applies=None, force_headed=False):
                 pass
 
             try:
-                wait_secs = 300 if (mode == "login" or needs_initial_login) else 30
+                wait_secs = 0 if is_headless else (300 if (mode == "login" or needs_initial_login) else 30)
                 logged_in = ensure_logged_in(page, interactive_wait_seconds=wait_secs)
                 if not logged_in:
+                    ledger["login_verified"] = False
+                    save_indeed_ledger(logs_dir, ledger)
                     logging.error("[Indeed] Authentication required. Run with --login-indeed to authenticate.")
                     print("[Indeed] Authentication required. Please run: python3 run_all.py --login-indeed")
                     return

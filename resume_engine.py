@@ -10,6 +10,7 @@ import sys
 import json
 import logging
 import subprocess
+import platform_utils
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -59,8 +60,17 @@ def save_master_resume(data):
         json.dump(data, f, indent=2, ensure_ascii=False)
 
 
+def _skill_base_key(skill_name):
+    """Normalize a skill to its root technology name to prevent redundant versioned duplicates."""
+    low = skill_name.strip().lower()
+    for base in ("java", "spring boot", "spring", "react", "postgresql", "postgres", "python", "node.js", "angular", "redis"):
+        if low == base or low.startswith(base + " "):
+            return "postgresql" if base in ("postgres", "postgresql") else base
+    return low
+
+
 def build_adaptive_subtitle(role="Full Stack Developer", highlighted_skills=None):
-    """Generate role-aligned headline subtitle."""
+    """Generate role-aligned headline subtitle without duplicate technology names."""
     role = role.strip() if role else "Full Stack Developer"
     role_lower = role.lower()
     if any(k in role_lower for k in ["data analyst", "business intelligence", "bi analyst", "analytics"]):
@@ -68,41 +78,40 @@ def build_adaptive_subtitle(role="Full Stack Developer", highlighted_skills=None
     elif any(k in role_lower for k in ["data scientist", "machine learning", "data science", "nlp"]):
         core_stack = ["Python", "Machine Learning", "NLP", "SQL", "FastAPI", "Data Modeling"]
     elif any(k in role_lower for k in ["forward deployed", "fde", "solutions engineer", "deployment engineer", "solution engineer"]):
-        core_stack = ["Python", "Java", "PostgreSQL", "AWS", "API Integrations", "Client Solutions"]
+        core_stack = ["Python", "Java 21", "PostgreSQL", "AWS", "API Integrations", "Client Solutions"]
     elif any(k in role_lower for k in ["technical project manager", "project manager", "tpm", "scrum master", "delivery manager", "program manager"]):
         core_stack = ["Agile / Scrum", "Sprint Delivery", "System Architecture", "Jira", "Risk Management", "Stakeholder Alignment"]
     else:
         core_stack = ["Java 21", "Spring Boot 3", "Microservices", "React 19", "Python FastAPI", "AWS"]
-    
+
     if highlighted_skills:
         for skill in reversed(highlighted_skills):
             skill_clean = skill.strip()
-            # Remove case-insensitive duplicates
-            core_stack = [s for s in core_stack if s.lower() != skill_clean.lower()]
+            if not skill_clean:
+                continue
+            skill_base = _skill_base_key(skill_clean)
+            # Replace both exact and same-family duplicates (e.g. 'Java' vs 'Java 21')
+            # Keep the more specific/versioned label if the existing one is versioned and new one is bare
+            existing_match = next((s for s in core_stack if _skill_base_key(s) == skill_base), None)
+            if existing_match and len(existing_match) > len(skill_clean) and existing_match.lower().startswith(skill_clean.lower()):
+                skill_clean = existing_match
+            core_stack = [s for s in core_stack if _skill_base_key(s) != skill_base]
             core_stack.insert(0, skill_clean)
-            
+
     return f"{role} | {' • '.join(core_stack[:5])}"
 
 
 def open_in_preview(pdf_path):
-    """Launch macOS Preview to open the PDF immediately."""
-    if sys.platform == 'darwin' and os.path.exists(pdf_path):
-        try:
-            subprocess.run(["open", pdf_path], check=False)
-            return True
-        except Exception as e:
-            logging.error(f"Failed to open PDF in Preview: {e}")
+    """Launch OS default PDF viewer (Preview on macOS, default app on Windows/Linux)."""
+    if platform_utils.open_file_in_os(pdf_path):
+        return True
     return False
 
 
 def reveal_in_finder(pdf_path):
-    """Reveal the generated PDF in macOS Finder for easy drag & drop."""
-    if sys.platform == 'darwin' and os.path.exists(pdf_path):
-        try:
-            subprocess.run(["open", "-R", pdf_path], check=False)
-            return True
-        except Exception as e:
-            logging.error(f"Failed to reveal PDF in Finder: {e}")
+    """Reveal the generated PDF in Finder (macOS) or Explorer (Windows)."""
+    if platform_utils.reveal_file_in_os(pdf_path):
+        return True
     return False
 
 

@@ -17,12 +17,13 @@ from urllib.parse import quote_plus
 
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
 
+import platform_utils
 import agent as email_agent
 import naukri_agent
 import power_utils
 from power_utils import MacKeepAwake
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 
 
@@ -87,13 +88,15 @@ def count_applies_today(ledger):
 def launch_shine_browser(playwright, config, force_headed=False):
     """Launch a persistent Google Chrome context dedicated to Shine automation."""
     sh_cfg = config.get('shine', {})
-    profile_dir = os.path.expanduser(
-        sh_cfg.get('browser_profile_dir', '~/Documents/JobAutomation/browser_profile/shine')
+    profile_dir = platform_utils.resolve_path(
+        sh_cfg.get('browser_profile_dir'),
+        'browser_profile/shine',
+        BASE_DIR
     )
     os.makedirs(profile_dir, exist_ok=True)
     naukri_agent.cleanup_stale_chrome_locks(profile_dir)
 
-    chrome_exec = sh_cfg.get('chrome_executable', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    chrome_exec = platform_utils.resolve_chrome_executable(sh_cfg.get('chrome_executable'))
     headless = False if force_headed else bool(sh_cfg.get('headless', False))
     if force_headed:
         headless = False
@@ -102,11 +105,7 @@ def launch_shine_browser(playwright, config, force_headed=False):
         "user_data_dir": profile_dir,
         "headless": headless,
         "viewport": {"width": 1440, "height": 900},
-        "user_agent": (
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/131.0.0.0 Safari/537.36"
-        ),
+        "user_agent": platform_utils.get_browser_user_agent(),
         "args": [
             "--disable-blink-features=AutomationControlled",
             "--disable-infobars",
@@ -117,7 +116,7 @@ def launch_shine_browser(playwright, config, force_headed=False):
     if not force_headed and (os.environ.get("JOB_AUTO_OFFSCREEN") == "1" or sh_cfg.get("offscreen", False)):
         launch_kwargs["args"].append("--window-position=-3000,-3000")
 
-    if os.path.exists(chrome_exec):
+    if chrome_exec and os.path.exists(chrome_exec):
         launch_kwargs["executable_path"] = chrome_exec
 
     context = playwright.chromium.launch_persistent_context(**launch_kwargs)
@@ -210,6 +209,11 @@ def ensure_logged_in(page, interactive_wait_seconds=300):
                 return True
         except Exception:
             pass
+
+    if interactive_wait_seconds <= 0:
+        logging.error("[Shine] Session expired in headless mode. Run: python3 run_all.py --login-shine")
+        notify_macos("Shine Login Expired", "Session expired. Run: python3 run_all.py --login-shine", is_urgent=True)
+        return False
 
     print("\n" + "=" * 65)
     print("  [ACTION REQUIRED] PLEASE LOG IN TO SHINE.COM IN CHROME")
@@ -418,9 +422,18 @@ def apply_to_shine_jobs(page, config, ledger, logs_dir, max_applies=None):
                 break
 
             try:
+                # Ensure we are still on the search results page before scrolling next card
+                if "job-search" not in (page.url or "").lower():
+                    try:
+                        page.goto(search_url, wait_until="domcontentloaded", timeout=30000)
+                        human_delay(2.0, 3.0)
+                        cards = page.locator(card_selectors)
+                    except Exception:
+                        break
+
                 card = cards.nth(idx)
-                card.scroll_into_view_if_needed(timeout=2000)
-                card_text = (card.inner_text(timeout=2000) or "")
+                card.scroll_into_view_if_needed(timeout=4000)
+                card_text = (card.inner_text(timeout=2500) or "")
 
                 # Extract title and company
                 title_elem = card.locator("a[class*='result-card_hit'], h3 a, a[href*='/jobs/'], h2 a, strong a, .job_title_anchor, a[class*='jobTitle'], a[class*='title']").first
@@ -493,8 +506,33 @@ def apply_to_shine_jobs(page, config, ledger, logs_dir, max_applies=None):
                     human_delay(2.0, 3.5)
                     submitted = True
 
-                # Check if genuinely redirected to unauthenticated login
+                # Check if genuinely redirected to an external ATS (Workday / Greenhouse / Forms) or unauthenticated login
                 cur_u = (target_page.url or "").lower()
+                if "shine.com" not in cur_u:
+                    try:
+                        import ats_bridge
+                        ats_type, ats_url = ats_bridge.find_ats_url_in_text(target_page.url or "", resolve_shorteners=True)
+                        if ats_type and ats_url:
+                            ats_bridge.queue_ats_job_to_dropzone(
+                                ats_type, ats_url, title, company,
+                                source="Shine", jd_text=card_text, config=config
+                            )
+                            applied_records[job_id] = {
+                                "company": company, "title": title,
+                                "applied_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                                "status": f"QUEUED_{ats_type.upper()}_ATS",
+                                "ats_url": ats_url, "channel": "Shine"
+                            }
+                            save_shine_ledger(logs_dir, ledger)
+                            if is_popup and target_page and target_page != page:
+                                try:
+                                    target_page.close()
+                                except Exception:
+                                    pass
+                            continue
+                    except Exception:
+                        pass
+
                 auth_needed = False
                 if "myshine/login" in cur_u:
                     if not is_logged_in_to_shine(target_page):
@@ -539,6 +577,23 @@ def apply_to_shine_jobs(page, config, ledger, logs_dir, max_applies=None):
                         target_page.close()
                     except Exception:
                         pass
+                else:
+                    # Dismiss any open apply modal or return to search_url so remaining cards don't timeout
+                    try:
+                        close_btn = page.locator("div.modal button.close, div[class*='modal'] button[aria-label='Close'], button[class*='close' i]").first
+                        if close_btn.count() > 0 and close_btn.is_visible(timeout=800):
+                            close_btn.click(timeout=1500)
+                        else:
+                            page.keyboard.press("Escape")
+                    except Exception:
+                        pass
+                    if "job-search" not in (page.url or "").lower():
+                        try:
+                            page.goto(search_url, wait_until="domcontentloaded", timeout=30000)
+                            human_delay(1.5, 2.5)
+                            cards = page.locator(card_selectors)
+                        except Exception:
+                            pass
 
                 if submitted:
                     applied_records[job_id] = {
@@ -573,11 +628,12 @@ def run_shine_pipeline(mode="apply", max_applies=None, force_headed=False):
         logging.info("[Shine] Shine agent is disabled in config.json.")
         return
 
-    logs_dir = os.path.expanduser(config.get("paths", {}).get("logs", "~/Documents/JobAutomation/logs"))
+    logs_dir = platform_utils.resolve_path(config.get("paths", {}).get("logs"), "logs", BASE_DIR)
     ledger = load_shine_ledger(logs_dir)
 
     needs_initial_login = not ledger.get("login_verified", False)
-    is_headed = force_headed or (mode == "login") or needs_initial_login
+    is_headed = force_headed or (mode == "login") or (needs_initial_login and sys.stdin.isatty())
+    is_headless = False if is_headed else bool(sh_cfg.get("headless", False))
 
     try:
         with sync_playwright() as playwright:
@@ -589,9 +645,11 @@ def run_shine_pipeline(mode="apply", max_applies=None, force_headed=False):
                 pass
 
             try:
-                wait_secs = 300 if (mode == "login" or needs_initial_login) else 30
+                wait_secs = 0 if is_headless else (300 if (mode == "login" or needs_initial_login) else 30)
                 logged_in = ensure_logged_in(page, interactive_wait_seconds=wait_secs)
                 if not logged_in:
+                    ledger["login_verified"] = False
+                    save_shine_ledger(logs_dir, ledger)
                     logging.error("[Shine] Authentication required. Run with --login-shine to authenticate.")
                     print("[Shine] Authentication required. Please run: python3 run_all.py --login-shine")
                     return

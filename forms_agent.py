@@ -26,6 +26,7 @@ from urllib.parse import urlparse
 
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
 
+import platform_utils
 import agent as email_agent
 import naukri_agent
 import power_utils
@@ -35,7 +36,7 @@ import keyword_tracker
 import qa_memory
 import ai_question_solver
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 
 logging.basicConfig(
@@ -113,24 +114,22 @@ def count_forms_applied_today(ledger):
 def launch_forms_browser(playwright, config, force_headed=False):
     """Launch persistent Google Chrome context dedicated to Forms automation."""
     forms_cfg = config.get('forms', {})
-    profile_dir = os.path.expanduser(
-        forms_cfg.get('browser_profile_dir', '~/Documents/JobAutomation/browser_profile/forms')
+    profile_dir = platform_utils.resolve_path(
+        forms_cfg.get('browser_profile_dir'),
+        'browser_profile/forms',
+        BASE_DIR
     )
     os.makedirs(profile_dir, exist_ok=True)
     naukri_agent.cleanup_stale_chrome_locks(profile_dir)
 
-    chrome_exec = forms_cfg.get('chrome_executable', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    chrome_exec = platform_utils.resolve_chrome_executable(forms_cfg.get('chrome_executable'))
     headless = False if force_headed else bool(forms_cfg.get('headless', True))
 
     launch_kwargs = {
         "user_data_dir": profile_dir,
         "headless": headless,
         "viewport": {"width": 1440, "height": 900},
-        "user_agent": (
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/131.0.0.0 Safari/537.36"
-        ),
+        "user_agent": platform_utils.get_browser_user_agent(),
         "args": [
             "--disable-blink-features=AutomationControlled",
             "--disable-infobars",
@@ -138,7 +137,7 @@ def launch_forms_browser(playwright, config, force_headed=False):
             "--no-default-browser-check",
         ]
     }
-    if os.path.exists(chrome_exec):
+    if chrome_exec and os.path.exists(chrome_exec):
         launch_kwargs["executable_path"] = chrome_exec
 
     context = playwright.chromium.launch_persistent_context(**launch_kwargs)
@@ -791,7 +790,7 @@ class GoogleFormsSolver:
 
                 # Dry-Run Mode
                 if self.dry_run:
-                    output_dir = os.path.expanduser(self.config.get("paths", {}).get("output", "~/Documents/JobAutomation/output"))
+                    output_dir = platform_utils.resolve_path(self.config.get("paths", {}).get("output"), "output", BASE_DIR)
                     os.makedirs(output_dir, exist_ok=True)
                     ss_path = os.path.join(output_dir, f"dry_run_google_form_{int(time.time())}.png")
                     self.page.screenshot(path=ss_path, full_page=True)
@@ -830,7 +829,7 @@ class GoogleFormsSolver:
                 current_page += 1
             else:
                 logging.warning("[Google Forms] Neither Next nor Submit button found. Form might be complete or blocked.")
-                output_dir = os.path.expanduser(self.config.get("paths", {}).get("output", "~/Documents/JobAutomation/output"))
+                output_dir = platform_utils.resolve_path(self.config.get("paths", {}).get("output"), "output", BASE_DIR)
                 ss_path = os.path.join(output_dir, f"google_form_stuck_{int(time.time())}.png")
                 try:
                     self.page.screenshot(path=ss_path)
@@ -1082,7 +1081,7 @@ class MicrosoftFormsSolver:
 
                 # Dry-Run Mode
                 if self.dry_run:
-                    output_dir = os.path.expanduser(self.config.get("paths", {}).get("output", "~/Documents/JobAutomation/output"))
+                    output_dir = platform_utils.resolve_path(self.config.get("paths", {}).get("output"), "output", BASE_DIR)
                     os.makedirs(output_dir, exist_ok=True)
                     ss_path = os.path.join(output_dir, f"dry_run_ms_form_{int(time.time())}.png")
                     self.page.screenshot(path=ss_path, full_page=True)
@@ -1121,7 +1120,7 @@ class MicrosoftFormsSolver:
                 current_page += 1
             else:
                 logging.warning("[MS Forms] Neither Next nor Submit button found. Form might be complete or blocked.")
-                output_dir = os.path.expanduser(self.config.get("paths", {}).get("output", "~/Documents/JobAutomation/output"))
+                output_dir = platform_utils.resolve_path(self.config.get("paths", {}).get("output"), "output", BASE_DIR)
                 ss_path = os.path.join(output_dir, f"ms_form_stuck_{int(time.time())}.png")
                 try:
                     self.page.screenshot(path=ss_path)
@@ -1153,7 +1152,7 @@ def apply_single_url(url: str, config: dict, dry_run: bool = False, force_headed
         logging.warning("No URL provided to Forms Agent.")
         return False
 
-    logs_dir = os.path.expanduser(config.get("paths", {}).get("logs", "~/Documents/JobAutomation/logs"))
+    logs_dir = platform_utils.resolve_path(config.get("paths", {}).get("logs"), "logs", BASE_DIR)
     ledger = load_forms_ledger(logs_dir)
 
     daily_limit = config.get("forms", {}).get("daily_apply_limit", 25)
@@ -1248,9 +1247,24 @@ def process_forms_dropzone(config: dict, max_applies: int = None, dry_run: bool 
     Process all pending Google Forms and Microsoft Forms tickets in dropzone.
     """
     import ats_bridge
+    forms_cfg = config.get("forms", {})
+    if not forms_cfg.get("enabled", True):
+        logging.info("[Forms Agent] Forms automation is disabled in config.json.")
+        return 0
+
+    logs_dir = platform_utils.resolve_path(config.get("paths", {}).get("logs"), "logs", BASE_DIR)
+    ledger = load_forms_ledger(logs_dir)
+    daily_limit = forms_cfg.get("daily_apply_limit", 25)
+    applies_today = count_forms_applied_today(ledger)
+    remaining_daily = max(0, daily_limit - applies_today)
+    effective_cap = remaining_daily if max_applies is None else min(max_applies, remaining_daily)
+    if effective_cap <= 0:
+        logging.info(f"[Forms Agent] Daily forms cap reached ({applies_today}/{daily_limit}).")
+        return 0
+
     paths = config.get("paths", {})
-    dropzone_dir = os.path.expanduser(paths.get("dropzone", "~/Documents/JobAutomation/dropzone"))
-    local_dropzone = os.path.expanduser("~/Documents/JobAutomation/dropzone")
+    dropzone_dir = email_agent.get_dropzone_path(config)
+    local_dropzone = os.path.join(BASE_DIR, "dropzone")
 
     scan_dirs = [dropzone_dir]
     if os.path.abspath(local_dropzone) != os.path.abspath(dropzone_dir):
@@ -1259,7 +1273,7 @@ def process_forms_dropzone(config: dict, max_applies: int = None, dry_run: bool 
     ticket_files = []
     for d in scan_dirs:
         if os.path.exists(d):
-            for fname in os.listdir(d):
+            for fname in sorted(os.listdir(d)):
                 if fname.endswith(".txt") and not fname.startswith("."):
                     ticket_files.append(os.path.join(d, fname))
 
@@ -1267,8 +1281,8 @@ def process_forms_dropzone(config: dict, max_applies: int = None, dry_run: bool 
     applied_count = 0
 
     for tf in ticket_files:
-        if max_applies is not None and applied_count >= max_applies:
-            logging.info(f"[Forms Agent] Reached max_applies target ({max_applies}). Stopping tickets loop.")
+        if applied_count >= effective_cap:
+            logging.info(f"[Forms Agent] Reached max_applies target ({effective_cap}). Stopping tickets loop.")
             break
         try:
             with open(tf, "r", encoding="utf-8") as f:
@@ -1276,6 +1290,13 @@ def process_forms_dropzone(config: dict, max_applies: int = None, dry_run: bool 
 
             ats_type, ats_url = ats_bridge.find_ats_url_in_text(content, resolve_shorteners=True)
             if ats_type in ("google_forms", "ms_forms", "form", "forms"):
+                if ats_url in ledger.get("applied_forms", {}) and not dry_run:
+                    logging.info(f"[Forms Agent] Already applied to {ats_url}; removing duplicate ticket {os.path.basename(tf)}.")
+                    try:
+                        os.remove(tf)
+                    except Exception:
+                        pass
+                    continue
                 logging.info(f"[Forms Agent] Processing dropzone ticket: {os.path.basename(tf)} -> {ats_url}")
                 ok = apply_single_url(ats_url, config, dry_run=dry_run, force_headed=force_headed, review_mode=review_mode)
                 if ok:
@@ -1293,7 +1314,7 @@ def process_forms_dropzone(config: dict, max_applies: int = None, dry_run: bool 
 
 def print_status(config: dict):
     """Print current ledger and daily metrics for Google and Microsoft Forms."""
-    logs_dir = os.path.expanduser(config.get("paths", {}).get("logs", "~/Documents/JobAutomation/logs"))
+    logs_dir = platform_utils.resolve_path(config.get("paths", {}).get("logs"), "logs", BASE_DIR)
     ledger = load_forms_ledger(logs_dir)
     today_count = count_forms_applied_today(ledger)
     total_count = len(ledger.get("applied_forms", {}))

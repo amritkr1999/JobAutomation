@@ -19,8 +19,9 @@ from urllib.parse import urlparse
 import crm_tracker
 import task_manager
 import ats_bridge
+import platform_utils
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 LOGS_DIR = os.path.join(BASE_DIR, 'logs')
 

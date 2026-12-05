@@ -18,15 +18,18 @@ import random
 from datetime import datetime
 from collections import Counter
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+import platform_utils
+
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 LOGS_DIR = os.path.join(BASE_DIR, 'logs')
+os.makedirs(LOGS_DIR, exist_ok=True)
 
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s [%(levelname)s] %(message)s',
     handlers=[
-        logging.FileHandler(os.path.join(LOGS_DIR, 'automation.log')),
+        logging.FileHandler(os.path.join(LOGS_DIR, 'automation.log'), encoding='utf-8'),
         logging.StreamHandler(sys.stdout)
     ]
 )
@@ -609,7 +612,18 @@ def evolve_search_queries(config, logs_dir=LOGS_DIR, dry_run=False):
     stale_queries = []
     untested_queries = []
 
+    def _is_valid_linkedin_post_query(q_str):
+        ql = (q_str or "").lower().strip()
+        if not ql:
+            return False
+        # LinkedIn internal content search does not support Google X-Ray operators or template placeholders
+        bad_tokens = ("site:", "inurl:", "intitle:", "company_name", "your job title", "hiring manager", "starting salary", "\"marketing\" \"london\"", "sitericims")
+        return not any(b in ql for b in bad_tokens)
+
     for q in current_queries:
+        if not _is_valid_linkedin_post_query(q):
+            stale_queries.append(q)
+            continue
         info = query_stats.get(q, {})
         runs = int(info.get('runs', 0))
         harvested = int(info.get('leads_harvested', 0))
@@ -629,18 +643,18 @@ def evolve_search_queries(config, logs_dir=LOGS_DIR, dry_run=False):
     champion_strings = [c[0] for c in champions]
 
     # Synthesize new candidate queries (LLM first, genetic mutation fallback)
-    llm_candidates = synthesize_llm_queries(config, top_tech, champion_strings, count=4)
-    genetic_candidates = synthesize_genetic_mutations(champion_strings, top_tech, top_triggers, count=8)
+    llm_candidates = [q for q in synthesize_llm_queries(config, top_tech, champion_strings, count=4) if _is_valid_linkedin_post_query(q)]
+    genetic_candidates = [q for q in synthesize_genetic_mutations(champion_strings, top_tech, top_triggers, count=8) if _is_valid_linkedin_post_query(q)]
     fresh_candidates = llm_candidates + [g for g in genetic_candidates if g not in llm_candidates]
 
-    # Incorporate high-intent search queries harvested from Instagram reels
+    # Incorporate high-intent native LinkedIn search queries harvested from Instagram reels (excluding Google site: X-Ray strings)
     reel_search_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'reel_strategies', 'search_strategies.json')
     if os.path.exists(reel_search_file):
         try:
             with open(reel_search_file, 'r', encoding='utf-8') as f:
                 r_search = json.load(f)
             for rq in r_search.get("boolean_queries", []):
-                if rq and rq not in fresh_candidates:
+                if rq and _is_valid_linkedin_post_query(rq) and rq not in fresh_candidates:
                     fresh_candidates.insert(0, rq)
         except Exception:
             pass

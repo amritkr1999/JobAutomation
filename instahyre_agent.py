@@ -17,10 +17,11 @@ from datetime import datetime
 
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
 
+import platform_utils
 import agent as email_agent
 import naukri_agent
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 
 
@@ -89,24 +90,22 @@ def count_applies_today(ledger):
 def launch_instahyre_browser(playwright, config, force_headed=False):
     """Launch a persistent Google Chrome context dedicated to Instahyre automation."""
     insta_cfg = config.get('instahyre', {})
-    profile_dir = os.path.expanduser(
-        insta_cfg.get('browser_profile_dir', '~/Documents/JobAutomation/browser_profile/instahyre')
+    profile_dir = platform_utils.resolve_path(
+        insta_cfg.get('browser_profile_dir'),
+        'browser_profile/instahyre',
+        BASE_DIR
     )
     os.makedirs(profile_dir, exist_ok=True)
     naukri_agent.cleanup_stale_chrome_locks(profile_dir)
 
-    chrome_exec = insta_cfg.get('chrome_executable', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    chrome_exec = platform_utils.resolve_chrome_executable(insta_cfg.get('chrome_executable'))
     headless = False if force_headed else bool(insta_cfg.get('headless', False))
 
     launch_kwargs = {
         "user_data_dir": profile_dir,
         "headless": headless,
         "viewport": {"width": 1440, "height": 900},
-        "user_agent": (
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/131.0.0.0 Safari/537.36"
-        ),
+        "user_agent": platform_utils.get_browser_user_agent(),
         "args": [
             "--disable-blink-features=AutomationControlled",
             "--disable-infobars",
@@ -117,7 +116,7 @@ def launch_instahyre_browser(playwright, config, force_headed=False):
     if os.environ.get("JOB_AUTO_OFFSCREEN") == "1" or insta_cfg.get("offscreen", False):
         launch_kwargs["args"].append("--window-position=-3000,-3000")
 
-    if os.path.exists(chrome_exec):
+    if chrome_exec and os.path.exists(chrome_exec):
         launch_kwargs["executable_path"] = chrome_exec
 
     context = playwright.chromium.launch_persistent_context(**launch_kwargs)
@@ -130,6 +129,15 @@ def launch_instahyre_browser(playwright, config, force_headed=False):
 def is_logged_in_to_instahyre(page):
     """Check whether the current Instahyre page represents an authenticated candidate session."""
     url = (page.url or "").lower()
+
+    # Check persistent Instahyre session cookie (handles Google SSO tab/redirect lag)
+    try:
+        cookies = page.context.cookies()
+        if any(c.get("name") == "sessionid" and c.get("value") and "instahyre.com" in (c.get("domain") or "") for c in cookies):
+            return True
+    except Exception:
+        pass
+
     if "login" in url or "signin" in url:
         return False
 
@@ -179,9 +187,18 @@ def ensure_logged_in(page, interactive_wait_seconds=300):
 
     human_delay(2.5, 4.0)
 
-    if is_logged_in_to_instahyre(page):
-        logging.info("[Instahyre] Active Instahyre session confirmed!")
-        return True
+    for p in list(page.context.pages):
+        try:
+            if is_logged_in_to_instahyre(p):
+                logging.info("[Instahyre] Active Instahyre session confirmed!")
+                return True
+        except Exception:
+            pass
+
+    if interactive_wait_seconds <= 0:
+        logging.error("[Instahyre] Session expired in headless mode. Run: python3 run_all.py --login-instahyre")
+        notify_macos("Instahyre Login Expired", "Session expired. Run: python3 run_all.py --login-instahyre", is_urgent=True)
+        return False
 
     msg = "Please log in to your Instahyre account in the opened Chrome window. Session will be saved automatically."
     logging.warning(f"[Instahyre] Not logged in yet. {msg}")
@@ -198,11 +215,12 @@ def ensure_logged_in(page, interactive_wait_seconds=300):
     while time.time() - start_time < interactive_wait_seconds:
         time.sleep(3)
         try:
-            if is_logged_in_to_instahyre(page):
-                logging.info("[Instahyre] Login detected! Saving persistent session.")
-                print("[SUCCESS] Instahyre login detected and saved to persistent Chrome profile!")
-                human_delay(2.0, 3.5)
-                return True
+            for p in list(page.context.pages):
+                if is_logged_in_to_instahyre(p):
+                    logging.info("[Instahyre] Login detected! Saving persistent session.")
+                    print("[SUCCESS] Instahyre login detected and saved to persistent Chrome profile!")
+                    human_delay(2.0, 3.5)
+                    return True
         except Exception:
             pass
 
@@ -692,23 +710,21 @@ def run_instahyre_auto_apply(context, page, config, ledger, logs_dir, max_applie
 
 def run_instahyre_pipeline(mode="all", max_applies=None, force_headed=False, interactive_login=True):
     """Main entry point for Instahyre profile refresh and auto-apply pipeline."""
-    import fcntl
-    lock_path = "/tmp/instahyre_automation_agent.lock"
-    lock_file = open(lock_path, "w")
-    try:
-        fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except (BlockingIOError, IOError):
+    lock_path = platform_utils.get_lock_path("instahyre_automation_agent.lock")
+    lock_file = platform_utils.acquire_nonblocking_lock(lock_path)
+    if lock_file is None:
         print("Another Instahyre Automation instance is already running. Skipping concurrent execution.")
         return False
 
     config = email_agent.load_config()
     paths = config.get('paths', {})
-    logs_dir = os.path.expanduser(paths.get('logs', '~/Documents/JobAutomation/logs'))
+    logs_dir = platform_utils.resolve_path(paths.get('logs'), 'logs', BASE_DIR)
     email_agent.setup_logging(logs_dir)
 
     insta_cfg = config.get('instahyre', {})
     if not insta_cfg.get('enabled', True):
         logging.info("[Instahyre] Instahyre automation is disabled in config.json.")
+        platform_utils.release_lock(lock_file)
         return False
 
     ledger = load_instahyre_ledger(logs_dir)
@@ -716,15 +732,23 @@ def run_instahyre_pipeline(mode="all", max_applies=None, force_headed=False, int
         ledger["last_daily_auto_run_date"] = datetime.now().strftime("%Y-%m-%d")
         save_instahyre_ledger(logs_dir, ledger)
 
+    is_headed = force_headed or (mode == "login")
+    is_headless = False if is_headed else bool(insta_cfg.get('headless', False))
+
     with sync_playwright() as p:
-        context = launch_instahyre_browser(p, config, force_headed=force_headed or (mode == "login"))
+        context = launch_instahyre_browser(p, config, force_headed=is_headed)
         try:
             page = context.pages[0] if context.pages else context.new_page()
 
-            wait_secs = 300 if (interactive_login or mode == "login") else 15
+            wait_secs = 0 if is_headless else (300 if (interactive_login or mode == "login") else 15)
             if not ensure_logged_in(page, interactive_wait_seconds=wait_secs):
-                logging.error("[Instahyre] Cannot proceed without an authenticated Instahyre session. Run: python3 instahyre_agent.py --mode login")
+                ledger["login_verified"] = False
+                save_instahyre_ledger(logs_dir, ledger)
+                logging.error("[Instahyre] Cannot proceed without an authenticated Instahyre session. Run: python3 run_all.py --login-instahyre")
                 return False
+
+            ledger["login_verified"] = True
+            save_instahyre_ledger(logs_dir, ledger)
 
             if mode == "login":
                 ledger["login_verified"] = True
@@ -754,8 +778,7 @@ def run_instahyre_pipeline(mode="all", max_applies=None, force_headed=False, int
             except Exception:
                 pass
             try:
-                fcntl.flock(lock_file, fcntl.LOCK_UN)
-                lock_file.close()
+                platform_utils.release_lock(lock_file)
             except Exception:
                 pass
 

@@ -38,6 +38,7 @@ import shutil
 import hashlib
 import logging
 import subprocess
+import tempfile
 import threading
 import urllib.parse
 import urllib.request
@@ -46,12 +47,12 @@ from typing import Dict, List, Any, Optional, Tuple
 
 from PIL import Image, ImageEnhance, ImageFilter
 import pytesseract
+import platform_utils
 
-if os.path.exists('/opt/homebrew/bin/tesseract'):
-    pytesseract.pytesseract.tesseract_cmd = '/opt/homebrew/bin/tesseract'
+platform_utils.configure_pytesseract(pytesseract)
 
 # Base Directories
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = platform_utils.get_base_dir(__file__)
 DATA_DIR = os.path.join(BASE_DIR, 'data')
 STRATEGIES_DIR = os.path.join(DATA_DIR, 'reel_strategies')
 DROPZONE_REELS_DIR = os.path.join(BASE_DIR, 'dropzone', 'reels')
@@ -129,17 +130,11 @@ def save_json_safe(filepath: str, data: Any) -> bool:
 # -----------------------------------------------------------------------------
 
 def find_ffmpeg_binary() -> Optional[str]:
-    """Locate ffmpeg binary on macOS / Linux."""
-    candidates = [
-        "/opt/homebrew/bin/ffmpeg",
-        "/usr/local/bin/ffmpeg",
-        "/usr/bin/ffmpeg",
-        shutil.which("ffmpeg")
-    ]
-    for c in candidates:
-        if c and os.path.exists(c) and os.access(c, os.X_OK):
-            return c
-    return None
+    """Locate ffmpeg binary across macOS, Windows, and Linux."""
+    return platform_utils.find_binary(
+        "ffmpeg",
+        ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg"]
+    )
 
 
 def extract_audio_with_ffmpeg(video_or_audio_path: str, output_wav_path: str) -> bool:
@@ -160,7 +155,7 @@ def extract_audio_with_ffmpeg(video_or_audio_path: str, output_wav_path: str) ->
         output_wav_path
     ]
     try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
         if res.returncode == 0 and os.path.exists(output_wav_path) and os.path.getsize(output_wav_path) > 0:
             logger.info(f"Extracted audio to {output_wav_path} ({os.path.getsize(output_wav_path)} bytes)")
             return True
@@ -188,7 +183,7 @@ def extract_on_screen_text_from_video(video_path: str, max_frames: int = 25) -> 
     if ext not in ('.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi'):
         return "", []
 
-    frame_dir = os.path.join("/tmp", f"reel_frames_{os.getpid()}_{int(time.time())}")
+    frame_dir = os.path.join(tempfile.gettempdir(), f"reel_frames_{os.getpid()}_{int(time.time())}")
     os.makedirs(frame_dir, exist_ok=True)
     frame_pattern = os.path.join(frame_dir, "frame_%03d.jpg")
 
@@ -206,7 +201,7 @@ def extract_on_screen_text_from_video(video_path: str, max_frames: int = 25) -> 
             "-frames:v", str(max_frames),
             frame_pattern
         ]
-        subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
 
         frame_files = sorted(glob.glob(os.path.join(frame_dir, "frame_*.jpg")))
         logger.info(f"Extracted {len(frame_files)} video frames for on-screen text OCR.")
@@ -263,10 +258,13 @@ def download_reel_from_url(url: str, dest_dir: str) -> Tuple[Optional[str], Dict
     }
 
     # Locate yt-dlp binary
-    yt_dlp_bin = (
-        shutil.which("yt-dlp") or
-        "/Library/Frameworks/Python.framework/Versions/3.14/bin/yt-dlp" or
-        "/opt/homebrew/bin/yt-dlp"
+    yt_dlp_bin = platform_utils.find_binary(
+        "yt-dlp",
+        [
+            os.path.join(os.path.dirname(sys.executable), "yt-dlp.exe" if platform_utils.IS_WINDOWS else "yt-dlp"),
+            "/Library/Frameworks/Python.framework/Versions/3.14/bin/yt-dlp",
+            "/opt/homebrew/bin/yt-dlp",
+        ]
     )
 
     if yt_dlp_bin:
@@ -274,7 +272,7 @@ def download_reel_from_url(url: str, dest_dir: str) -> Tuple[Optional[str], Dict
         # 1. Grab metadata & post description (captions often contain the exact template)
         try:
             dump_cmd = [yt_dlp_bin, "--dump-json", "--no-playlist", clean_url]
-            dump_res = subprocess.run(dump_cmd, capture_output=True, text=True, timeout=40)
+            dump_res = subprocess.run(dump_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=40)
             if dump_res.returncode == 0 and dump_res.stdout.strip():
                 info = json.loads(dump_res.stdout.strip())
                 meta["title"] = info.get("title") or info.get("fulltitle") or meta["title"]
@@ -294,7 +292,7 @@ def download_reel_from_url(url: str, dest_dir: str) -> Tuple[Optional[str], Dict
             clean_url
         ]
         try:
-            res = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+            res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
             matching = glob.glob(os.path.join(dest_dir, f"reel_{url_hash}.*"))
             video_files = [m for m in matching if any(m.lower().endswith(e) for e in ('.mp4', '.mov', '.webm', '.mkv', '.mp3', '.m4a'))]
             if video_files:
@@ -362,10 +360,11 @@ def transcribe_with_local_whisper_cli(audio_path: str) -> Optional[str]:
         return None
 
     try:
-        cmd = [whisper_bin, audio_path, "--output_format", "txt", "--model", "base", "--output_dir", "/tmp"]
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        out_dir = tempfile.gettempdir()
+        cmd = [whisper_bin, audio_path, "--output_format", "txt", "--model", "base", "--output_dir", out_dir]
+        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
         base = os.path.splitext(os.path.basename(audio_path))[0]
-        txt_out = os.path.join("/tmp", f"{base}.txt")
+        txt_out = os.path.join(out_dir, f"{base}.txt")
         if os.path.exists(txt_out):
             with open(txt_out, 'r', encoding='utf-8') as f:
                 return f.read().strip()
@@ -670,6 +669,9 @@ def apply_strategies_to_system(reel_entry: Dict[str, Any], config: Optional[Dict
 
         added_q = 0
         for q in queries:
+            ql = (q or "").lower()
+            if any(bad in ql for bad in ("site:", "inurl:", "intitle:", "company_name", "your job title", "starting salary")):
+                continue
             if q and q not in current_search_strat["boolean_queries"]:
                 current_search_strat["boolean_queries"].append(q)
                 added_q += 1

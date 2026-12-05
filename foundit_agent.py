@@ -26,13 +26,16 @@ from urllib.parse import quote_plus
 
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
 
+import platform_utils
 import agent as email_agent
 import naukri_agent
 import power_utils
 from power_utils import MacKeepAwake
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
+_DEFAULT_LOGS_DIR = os.path.join(BASE_DIR, 'logs')
+os.makedirs(_DEFAULT_LOGS_DIR, exist_ok=True)
 
 # Configure logging
 logging.basicConfig(
@@ -41,7 +44,7 @@ logging.basicConfig(
     handlers=[
         logging.StreamHandler(),
         logging.FileHandler(
-            os.path.expanduser("~/Documents/JobAutomation/logs/automation.log"),
+            os.path.join(_DEFAULT_LOGS_DIR, "automation.log"),
             mode="a",
             encoding="utf-8"
         )
@@ -116,13 +119,15 @@ def count_applies_today(ledger):
 def launch_foundit_browser(playwright, config, force_headed=False):
     """Launch a persistent Google Chrome context dedicated to Foundit automation."""
     fnd_cfg = config.get('foundit', {})
-    profile_dir = os.path.expanduser(
-        fnd_cfg.get('browser_profile_dir', '~/Documents/JobAutomation/browser_profile/foundit')
+    profile_dir = platform_utils.resolve_path(
+        fnd_cfg.get('browser_profile_dir'),
+        'browser_profile/foundit',
+        BASE_DIR
     )
     os.makedirs(profile_dir, exist_ok=True)
     naukri_agent.cleanup_stale_chrome_locks(profile_dir)
 
-    chrome_exec = fnd_cfg.get('chrome_executable', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    chrome_exec = platform_utils.resolve_chrome_executable(fnd_cfg.get('chrome_executable'))
     headless = False if force_headed else bool(fnd_cfg.get('headless', False))
     if force_headed:
         headless = False
@@ -131,11 +136,7 @@ def launch_foundit_browser(playwright, config, force_headed=False):
         "user_data_dir": profile_dir,
         "headless": headless,
         "viewport": {"width": 1440, "height": 900},
-        "user_agent": (
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/131.0.0.0 Safari/537.36"
-        ),
+        "user_agent": platform_utils.get_browser_user_agent(),
         "args": [
             "--disable-blink-features=AutomationControlled",
             "--disable-infobars",
@@ -146,7 +147,7 @@ def launch_foundit_browser(playwright, config, force_headed=False):
     if not force_headed and (os.environ.get("JOB_AUTO_OFFSCREEN") == "1" or fnd_cfg.get("offscreen", False)):
         launch_kwargs["args"].append("--window-position=-3000,-3000")
 
-    if os.path.exists(chrome_exec):
+    if chrome_exec and os.path.exists(chrome_exec):
         launch_kwargs["executable_path"] = chrome_exec
 
     context = playwright.chromium.launch_persistent_context(**launch_kwargs)
@@ -300,6 +301,11 @@ def ensure_logged_in(page, interactive_wait_seconds=300):
                 return True
     except Exception:
         pass
+
+    if interactive_wait_seconds <= 0:
+        logging.error("[Foundit] Session expired in headless mode. Run: python3 run_all.py --login-foundit")
+        notify_macos("Foundit Login Expired", "Session expired. Run: python3 run_all.py --login-foundit", is_urgent=True)
+        return False
 
     print("\n" + "=" * 65)
     print("  [ACTION REQUIRED] PLEASE LOG IN TO FOUNDIT.IN IN CHROME")
@@ -712,6 +718,16 @@ def apply_to_foundit_jobs(page, config, ledger, logs_dir, max_applies=None):
                             deep_jd = detail_loc.inner_text(timeout=2000) or ""
                             if deep_jd:
                                 bridge_hr_emails_to_dropzone(deep_jd, title, company, job_id, config)
+                                try:
+                                    import ats_bridge
+                                    ats_type, ats_url = ats_bridge.find_ats_url_in_text(deep_jd, resolve_shorteners=False)
+                                    if ats_type and ats_url:
+                                        ats_bridge.queue_ats_job_to_dropzone(
+                                            ats_type, ats_url, title, company,
+                                            source="Foundit", jd_text=deep_jd, config=config
+                                        )
+                                except Exception:
+                                    pass
                         except Exception:
                             pass
 
@@ -787,11 +803,12 @@ def run_foundit_pipeline(mode="apply", max_applies=None, force_headed=False):
         logging.info("[Foundit] Foundit agent is disabled in config.json.")
         return
 
-    logs_dir = os.path.expanduser(config.get("paths", {}).get("logs", "~/Documents/JobAutomation/logs"))
+    logs_dir = platform_utils.resolve_path(config.get("paths", {}).get("logs"), "logs", BASE_DIR)
     ledger = load_foundit_ledger(logs_dir)
 
     needs_initial_login = not ledger.get("login_verified", False)
-    is_headed = force_headed or (mode == "login") or needs_initial_login
+    is_headed = force_headed or (mode == "login") or (needs_initial_login and sys.stdin.isatty())
+    is_headless = False if is_headed else bool(fnd_cfg.get("headless", False))
 
     try:
         with sync_playwright() as playwright:
@@ -803,9 +820,11 @@ def run_foundit_pipeline(mode="apply", max_applies=None, force_headed=False):
                 pass
 
             try:
-                wait_secs = 300 if (mode == "login" or needs_initial_login) else 30
+                wait_secs = 0 if is_headless else (300 if (mode == "login" or needs_initial_login) else 30)
                 logged_in = ensure_logged_in(page, interactive_wait_seconds=wait_secs)
                 if not logged_in:
+                    ledger["login_verified"] = False
+                    save_foundit_ledger(logs_dir, ledger)
                     logging.error("[Foundit] Authentication required. Run with --login-foundit to authenticate.")
                     print("[Foundit] Authentication required. Please run: python3 run_all.py --login-foundit")
                     return

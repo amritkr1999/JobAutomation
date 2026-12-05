@@ -22,6 +22,7 @@ import requests
 import threading
 import subprocess
 
+import platform_utils
 import power_utils
 import keyword_tracker
 import quota_manager
@@ -29,7 +30,7 @@ import qa_memory
 import ai_question_solver
 import pending_qa
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 LOGS_DIR = os.path.join(BASE_DIR, 'logs')
 
@@ -474,16 +475,16 @@ class UnifiedNotifier:
         today_str = datetime.now().strftime("%Y-%m-%d")
         now_time = datetime.now().strftime("%I:%M %p")
         config = load_config()
-        logs_dir = os.path.expanduser(config.get('paths', {}).get('logs', '~/Documents/JobAutomation/logs'))
+        logs_dir = platform_utils.resolve_path(config.get('paths', {}).get('logs'), 'logs', BASE_DIR)
 
-        def _count_portal(filename, status_keys=("APPLIED", "SUBMITTED")):
+        def _count_portal(filename, status_keys=("APPLIED", "SUBMITTED"), obj_key="applied_jobs"):
             p = os.path.join(logs_dir, filename)
             if not os.path.exists(p):
                 return 0, 0
             try:
                 with open(p, 'r', encoding='utf-8') as f:
                     data = json.load(f)
-                    jobs = data.get("applied_jobs", {})
+                    jobs = data.get(obj_key, {})
                     today_cnt = sum(
                         1 for v in jobs.values()
                         if v.get("status") in status_keys and str(v.get("applied_at", "")).startswith(today_str)
@@ -495,6 +496,7 @@ class UnifiedNotifier:
         # Gather metrics
         gh_today, gh_total = _count_portal("greenhouse_applied_jobs.json")
         wd_today, wd_total = _count_portal("workday_applied_jobs.json")
+        forms_today, forms_total = _count_portal("forms_applied.json", obj_key="applied_forms")
         nk_today, nk_total = _count_portal("naukri_applied_jobs.json")
         ih_today, ih_total = _count_portal("instahyre_applied_jobs.json")
         ind_today, ind_total = _count_portal("indeed_applied_jobs.json")
@@ -528,7 +530,7 @@ class UnifiedNotifier:
             except Exception:
                 pass
 
-        total_applies_today = gh_today + wd_today + nk_today + ih_today + ind_today + sh_today + wf_today + jg_today + fnd_today + li_today
+        total_applies_today = gh_today + wd_today + forms_today + nk_today + ih_today + ind_today + sh_today + wf_today + jg_today + fnd_today + li_today
 
         # Keyword stats
         kw_summary = keyword_tracker.get_daily_keyword_summary(today_str)
@@ -554,8 +556,9 @@ class UnifiedNotifier:
             f"   • *Submitted Today:* `{quotas['total_applied']} / {quotas['total_limit']}` Applications\n"
             f"   • *Remaining Balance:* `{quotas['total_remaining']}` Applications\n\n"
             f"🏢 *Enterprise & ATS Portals:*\n"
-            f"   • 🏢 Greenhouse ATS: `{gh_today}` today (Stripe, Databricks, Cockroach)\n"
-            f"   • 💼 Workday ATS:    `{wd_today}` today (Autodesk, Adobe, Nvidia)\n\n"
+            f"   • 🏢 Greenhouse ATS:    `{gh_today}` today (Stripe, Databricks, Cockroach)\n"
+            f"   • 💼 Workday ATS:       `{wd_today}` today (Autodesk, Adobe, Nvidia)\n"
+            f"   • 📋 Google & MS Forms: `{forms_today}` today (Google & Microsoft Forms)\n\n"
             f"🌐 *Job Boards & Portals:*\n"
             f"   • 💼 Naukri.com:    `{nk_today}` today\n"
             f"   • ⚡ Instahyre:     `{ih_today}` today\n"
@@ -577,7 +580,7 @@ class UnifiedNotifier:
             sent_tg = bool(self.tg.send_message(message))
 
         if self.wa.is_configured():
-            short_wa = f"📊 Daily Job Briefing ({datetime.now().strftime('%d %b')}): {total_applies_today} applied across 10 platforms (GH: {gh_today}, WD: {wd_today}, Naukri: {nk_today}, LI: {li_today}). Cold Emails: {cold_sent_today}."
+            short_wa = f"📊 Daily Job Briefing ({datetime.now().strftime('%d %b')}): {total_applies_today} applied across 11 platforms (GH: {gh_today}, WD: {wd_today}, Forms: {forms_today}, Naukri: {nk_today}, LI: {li_today}). Cold Emails: {cold_sent_today}."
             self.wa.send_message(short_wa)
 
         print("\n" + "=" * 60)
@@ -1200,13 +1203,14 @@ def run_telegram_bot_listener():
                             continue
 
                         flags = valid_targets[target]
-                        tg.send_message(f"🚀 *Triggered On-Demand Run:* `{target.upper()}`\n_Executing in background on your Mac. You will receive an updated status briefing when finished!_")
+                        host_label = "Mac" if sys.platform == "darwin" else ("Windows PC" if sys.platform.startswith("win") else "host")
+                        tg.send_message(f"🚀 *Triggered On-Demand Run:* `{target.upper()}`\n_Executing in background on your {host_label}. You will receive an updated status briefing when finished!_")
 
                         def _run_bg(target_name, cli_flags):
                             try:
                                 run_script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "run_all.py")
                                 cmd = [sys.executable, run_script] + cli_flags
-                                subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+                                subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
                                 tg.send_message(f"✅ *{target_name.upper()} Run Completed!*")
                                 get_notifier().send_daily_digest()
                             except Exception as err:

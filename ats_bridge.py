@@ -16,10 +16,14 @@ Supports:
 
 import os
 import re
+import json
 import logging
 from urllib.parse import urlparse
 
 import requests
+import platform_utils
+
+BASE_DIR = platform_utils.get_base_dir(__file__)
 
 GREENHOUSE_REGEX = re.compile(
     r'https?://(?:[a-zA-Z0-9\-]+\.)*greenhouse\.io/[^\s\'"<>\)]+|https?://[^\s\'"<>\)]+[?&]gh_jid=\d+',
@@ -49,7 +53,7 @@ KNOWN_SHORTENERS = {
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/126.0.0.0 Safari/537.36"
+    "Chrome/158.0.0.0 Safari/537.36"
 )
 
 
@@ -166,6 +170,35 @@ def find_ats_url_in_text(text: str, resolve_shorteners: bool = True):
     return None, None
 
 
+def _is_url_already_applied(ats_type: str, url: str, config: dict) -> bool:
+    """Check if an ATS or Form URL is already recorded as APPLIED/SUBMITTED."""
+    if not url:
+        return False
+    logs_dir = platform_utils.resolve_path((config or {}).get("paths", {}).get("logs"), "logs", BASE_DIR)
+    mapping = {
+        "greenhouse": ("greenhouse_applied_jobs.json", "applied_jobs"),
+        "workday": ("workday_applied_jobs.json", "applied_jobs"),
+        "google_forms": ("forms_applied.json", "applied_forms"),
+        "ms_forms": ("forms_applied.json", "applied_forms"),
+        "forms": ("forms_applied.json", "applied_forms"),
+    }
+    entry = mapping.get(ats_type)
+    if not entry:
+        return False
+    path = os.path.join(logs_dir, entry[0])
+    if not os.path.exists(path):
+        return False
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            records = json.load(f).get(entry[1], {})
+        rec = records.get(url)
+        if isinstance(rec, dict) and rec.get("status") in ("APPLIED", "SUBMITTED"):
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def queue_ats_job_to_dropzone(ats_type: str, url: str, title: str, company: str,
                               source: str = "Unknown", jd_text: str = "", config: dict = None) -> str:
     """
@@ -173,9 +206,13 @@ def queue_ats_job_to_dropzone(ats_type: str, url: str, title: str, company: str,
     Tries Google Drive cloud dropzone first; falls back gracefully to local dropzone.
     """
     config = config or {}
-    paths = config.get("paths", {})
-    primary_dir = os.path.expanduser(paths.get("dropzone", "~/Documents/JobAutomation/dropzone"))
-    local_dir = os.path.expanduser("~/Documents/JobAutomation/dropzone")
+    if _is_url_already_applied(ats_type, url, config):
+        logging.debug(f"[ATS Bridge] Skipping duplicate queue for already-applied URL: {url}")
+        return ""
+
+    import agent as email_agent
+    primary_dir = email_agent.get_dropzone_path(config)
+    local_dir = os.path.join(BASE_DIR, "dropzone")
 
     safe_co = re.sub(r'[^\w\-]', '_', (company or "Company"))[:30]
     safe_title = re.sub(r'[^\w\-]', '_', (title or "Role"))[:30]
@@ -196,6 +233,9 @@ JOB DESCRIPTION:
         try:
             os.makedirs(target_dir, exist_ok=True)
             file_path = os.path.join(target_dir, filename)
+            if os.path.exists(file_path):
+                ticket_created = file_path
+                break
             with open(file_path, "w", encoding="utf-8") as f:
                 f.write(content)
             logging.info(f"[ATS Bridge] Created {ats_type.upper()} Dropzone ticket: {filename}")
@@ -225,19 +265,22 @@ JOB DESCRIPTION:
 
 
 def dispatch_ats_url(ats_type: str, url: str, config: dict, dry_run: bool = False,
-                     force_headed: bool = False, review_mode: bool = False):
+                     force_headed: bool = False, review_mode: bool = False,
+                     company: str = None, title: str = None):
     """
     Directly invoke the appropriate ATS engine for a single application URL.
     """
     if ats_type == "greenhouse":
         import greenhouse_agent
         return greenhouse_agent.apply_single_url(
-            url, config, dry_run=dry_run, force_headed=force_headed, review_mode=review_mode
+            url, config, dry_run=dry_run, force_headed=force_headed,
+            review_mode=review_mode, company=company, title=title
         )
     elif ats_type == "workday":
         import workday_agent
         return workday_agent.apply_single_url(
-            url, config, dry_run=dry_run, force_headed=force_headed, review_mode=review_mode
+            url, config, dry_run=dry_run, force_headed=force_headed,
+            review_mode=review_mode, company=company, title=title
         )
     elif ats_type in ("google_forms", "ms_forms", "form", "forms", "google_form", "ms_form"):
         import forms_agent
@@ -247,6 +290,170 @@ def dispatch_ats_url(ats_type: str, url: str, config: dict, dry_run: bool = Fals
     else:
         logging.warning(f"[ATS Bridge] Unsupported ATS type: {ats_type}")
         return False
+
+
+def _parse_ticket_metadata(content: str):
+    """Extract optional COMPANY, ROLE, and ATTEMPTS fields from a Dropzone ticket."""
+    company = None
+    title = None
+    attempts = 0
+    for line in (content or "").splitlines():
+        if line.startswith("COMPANY:"):
+            company = line.split(":", 1)[1].strip() or None
+        elif line.startswith("ROLE:"):
+            title = line.split(":", 1)[1].strip() or None
+        elif line.startswith("ATTEMPTS:"):
+            try:
+                attempts = int(line.split(":", 1)[1].strip())
+            except Exception:
+                attempts = 0
+    return company, title, attempts
+
+
+def process_queued_ats_tickets(ats_type: str, config: dict, max_applies: int = None,
+                               dry_run: bool = False, force_headed: bool = False,
+                               review_mode: bool = False) -> int:
+    """
+    Drain all queued Dropzone (.txt) tickets and pending portal ledger ATS links
+    for a specific ATS engine ('greenhouse' or 'workday').
+    Returns count of newly submitted applications.
+    """
+    if ats_type in ("google_forms", "ms_forms", "form", "forms"):
+        import forms_agent
+        return forms_agent.process_forms_dropzone(
+            config, max_applies=max_applies, dry_run=dry_run,
+            force_headed=force_headed, review_mode=review_mode
+        )
+
+    import agent as email_agent
+    paths = config.get("paths", {})
+    dropzone_dir = email_agent.get_dropzone_path(config)
+    local_dropzone = os.path.join(BASE_DIR, "dropzone")
+    logs_dir = platform_utils.resolve_path(paths.get("logs"), "logs", BASE_DIR)
+
+    scan_dirs = [dropzone_dir]
+    if os.path.abspath(local_dropzone) != os.path.abspath(dropzone_dir):
+        scan_dirs.append(local_dropzone)
+
+    ticket_files = []
+    for d in scan_dirs:
+        if os.path.exists(d):
+            for fname in sorted(os.listdir(d)):
+                if fname.endswith(".txt") and not fname.startswith("."):
+                    ticket_files.append(os.path.join(d, fname))
+
+    applied_count = 0
+    processed_urls = set()
+
+    # 1. Process Dropzone .txt tickets matching this ATS type
+    for tf in ticket_files:
+        if max_applies is not None and applied_count >= max_applies:
+            break
+        try:
+            with open(tf, "r", encoding="utf-8") as f:
+                content = f.read()
+
+            found_type, found_url = find_ats_url_in_text(content, resolve_shorteners=True)
+            if found_type != ats_type or not found_url:
+                continue
+
+            if _is_url_already_applied(ats_type, found_url, config) or found_url in processed_urls:
+                if not dry_run:
+                    try:
+                        os.remove(tf)
+                    except Exception:
+                        pass
+                continue
+
+            company, title, attempts = _parse_ticket_metadata(content)
+            if attempts >= 2:
+                logging.info(f"[ATS Bridge] Retiring repeatedly failing {ats_type} ticket ({attempts} attempts): {os.path.basename(tf)}")
+                if not dry_run:
+                    try:
+                        os.remove(tf)
+                    except Exception:
+                        pass
+                continue
+
+            processed_urls.add(found_url)
+            logging.info(f"[ATS Bridge] Executing queued {ats_type.upper()} ticket: {os.path.basename(tf)} -> {found_url}")
+            ok = bool(dispatch_ats_url(
+                ats_type, found_url, config, dry_run=dry_run,
+                force_headed=force_headed, review_mode=review_mode,
+                company=company, title=title
+            ))
+            if ok:
+                applied_count += 1
+                if not dry_run:
+                    try:
+                        os.remove(tf)
+                        logging.info(f"[ATS Bridge] Cleaned up completed ticket: {os.path.basename(tf)}")
+                    except Exception:
+                        pass
+            elif not dry_run:
+                try:
+                    if "ATTEMPTS:" in content:
+                        updated = re.sub(r'^ATTEMPTS:\s*\d+', f'ATTEMPTS: {attempts + 1}', content, flags=re.MULTILINE)
+                    else:
+                        updated = f"ATTEMPTS: {attempts + 1}\n" + content
+                    with open(tf, "w", encoding="utf-8") as f:
+                        f.write(updated)
+                except Exception:
+                    pass
+        except Exception as e:
+            logging.warning(f"[ATS Bridge] Error processing {ats_type} ticket {tf}: {e}")
+
+    # 2. Recover any QUEUED_*_ATS entries recorded in portal ledgers (e.g. Indeed)
+    target_status = f"QUEUED_{ats_type.upper()}_ATS"
+    for ledger_name in ("indeed_applied_jobs.json", "naukri_applied_jobs.json", "linkedin_applied_jobs.json", "shine_applied_jobs.json", "jobgether_applied_jobs.json"):
+        if max_applies is not None and applied_count >= max_applies:
+            break
+        lpath = os.path.join(logs_dir, ledger_name)
+        if not os.path.exists(lpath):
+            continue
+        try:
+            with open(lpath, "r", encoding="utf-8") as f:
+                ldata = json.load(f)
+            jobs = ldata.get("applied_jobs", {})
+            modified = False
+            for jid, rec in jobs.items():
+                if max_applies is not None and applied_count >= max_applies:
+                    break
+                if not isinstance(rec, dict) or rec.get("status") != target_status:
+                    continue
+                ats_url = rec.get("ats_url") or ""
+                if not ats_url:
+                    rec["status"] = f"{ats_type.upper()}_NO_URL"
+                    modified = True
+                    continue
+                if _is_url_already_applied(ats_type, ats_url, config) or ats_url in processed_urls:
+                    rec["status"] = f"APPLIED_VIA_{ats_type.upper()}"
+                    modified = True
+                    continue
+
+                processed_urls.add(ats_url)
+                logging.info(f"[ATS Bridge] Processing pending {ledger_name} -> {ats_type.upper()}: {rec.get('company')} — {rec.get('title')}")
+                ok = bool(dispatch_ats_url(
+                    ats_type, ats_url, config, dry_run=dry_run,
+                    force_headed=force_headed, review_mode=review_mode,
+                    company=rec.get("company"), title=rec.get("title")
+                ))
+                if ok:
+                    applied_count += 1
+                    rec["status"] = f"APPLIED_VIA_{ats_type.upper()}"
+                else:
+                    rec["status"] = f"{ats_type.upper()}_ATTEMPTED"
+                modified = True
+
+            if modified and not dry_run:
+                tmp = lpath + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(ldata, f, indent=2)
+                os.replace(tmp, lpath)
+        except Exception as e:
+            logging.warning(f"[ATS Bridge] Error draining queued ledger items from {ledger_name}: {e}")
+
+    return applied_count
 
 
 def resolve_tailored_resume_for_ats(config: dict, company: str = "", job_title: str = "", jd_text: str = "") -> str:
@@ -264,7 +471,7 @@ def resolve_tailored_resume_for_ats(config: dict, company: str = "", job_title: 
     try:
         from agent import create_tailored_pdf_resume
         paths = config.get("paths", {})
-        output_dir = os.path.expanduser(paths.get("output", "~/Documents/JobAutomation/output"))
+        output_dir = platform_utils.resolve_path(paths.get("output"), "output", BASE_DIR)
         os.makedirs(output_dir, exist_ok=True)
 
         clean_co = re.sub(r'[^a-zA-Z0-9_-]', '_', (company or "OPPORTUNITY").strip()).strip('_')

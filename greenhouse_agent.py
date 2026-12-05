@@ -24,6 +24,7 @@ from datetime import datetime
 
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
 
+import platform_utils
 import agent as email_agent
 import naukri_agent
 import power_utils
@@ -33,7 +34,7 @@ import keyword_tracker
 import qa_memory
 import ai_question_solver
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 
 logging.basicConfig(
@@ -127,7 +128,7 @@ def fetch_board_jobs(board_token, timeout=8):
     req = urllib.request.Request(
         url,
         headers={
-            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
             "Accept": "application/json"
         }
     )
@@ -267,24 +268,22 @@ def search_greenhouse_jobs(config, ledger, max_jobs=50):
 def launch_greenhouse_browser(playwright, config, force_headed=False):
     """Launch persistent Google Chrome context dedicated to Greenhouse automation."""
     gh_cfg = config.get('greenhouse', {})
-    profile_dir = os.path.expanduser(
-        gh_cfg.get('browser_profile_dir', '~/Documents/JobAutomation/browser_profile/greenhouse')
+    profile_dir = platform_utils.resolve_path(
+        gh_cfg.get('browser_profile_dir'),
+        'browser_profile/greenhouse',
+        BASE_DIR
     )
     os.makedirs(profile_dir, exist_ok=True)
     naukri_agent.cleanup_stale_chrome_locks(profile_dir)
 
-    chrome_exec = gh_cfg.get('chrome_executable', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    chrome_exec = platform_utils.resolve_chrome_executable(gh_cfg.get('chrome_executable'))
     headless = False if force_headed else bool(gh_cfg.get('headless', True))
 
     launch_kwargs = {
         "user_data_dir": profile_dir,
         "headless": headless,
         "viewport": {"width": 1440, "height": 900},
-        "user_agent": (
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/131.0.0.0 Safari/537.36"
-        ),
+        "user_agent": platform_utils.get_browser_user_agent(),
         "args": [
             "--disable-blink-features=AutomationControlled",
             "--disable-infobars",
@@ -292,7 +291,7 @@ def launch_greenhouse_browser(playwright, config, force_headed=False):
             "--no-default-browser-check",
         ]
     }
-    if os.path.exists(chrome_exec):
+    if chrome_exec and os.path.exists(chrome_exec):
         launch_kwargs["executable_path"] = chrome_exec
 
     context = playwright.chromium.launch_persistent_context(**launch_kwargs)
@@ -610,7 +609,7 @@ def solve_greenhouse_form(page, target, config, resume_pdf_path, dry_run=False):
     # 3. Cover Letter (Optional)
     if config.get("greenhouse", {}).get("attach_cover_letter", False):
         cl_path = os.path.join(
-            os.path.expanduser(config.get("paths", {}).get("output", "~/Documents/JobAutomation/output")),
+            platform_utils.resolve_path(config.get("paths", {}).get("output"), "output", BASE_DIR),
             "AMRIT_KUMAR_COVER_LETTER.pdf"
         )
         if os.path.exists(cl_path):
@@ -801,7 +800,7 @@ def apply_to_greenhouse_job(browser_context, job_info, config, dry_run=False, re
 
     # A. Dry-Run Mode: Save screenshot and skip submit
     if dry_run:
-        logs_dir = os.path.expanduser(config.get("paths", {}).get("logs", "~/Documents/JobAutomation/logs"))
+        logs_dir = platform_utils.resolve_path(config.get("paths", {}).get("logs"), "logs", BASE_DIR)
         screenshot_path = os.path.join(logs_dir, f"greenhouse_dry_run_{company}_{job_id}.png")
         try:
             page.screenshot(path=screenshot_path, full_page=True)
@@ -848,7 +847,7 @@ def apply_to_greenhouse_job(browser_context, job_info, config, dry_run=False, re
 
     if not submitted:
         logging.warning("Could not locate final submit button on Greenhouse form.")
-        logs_dir = os.path.expanduser(config.get("paths", {}).get("logs", "~/Documents/JobAutomation/logs"))
+        logs_dir = platform_utils.resolve_path(config.get("paths", {}).get("logs"), "logs", BASE_DIR)
         screenshot_path = os.path.join(logs_dir, f"greenhouse_stuck_{company}_{job_id}.png")
         try:
             page.screenshot(path=screenshot_path)
@@ -899,9 +898,9 @@ def run_greenhouse_daily_sweep(config, max_applies=None, dry_run=False, force_he
     gh_cfg = config.get("greenhouse", {})
     if not gh_cfg.get("enabled", True):
         logging.info("Greenhouse automation is disabled in config.json.")
-        return
+        return 0
 
-    logs_dir = os.path.expanduser(config.get("paths", {}).get("logs", "~/Documents/JobAutomation/logs"))
+    logs_dir = platform_utils.resolve_path(config.get("paths", {}).get("logs"), "logs", BASE_DIR)
     ledger = load_greenhouse_ledger(logs_dir)
 
     daily_limit = gh_cfg.get("daily_apply_limit", 25)
@@ -914,13 +913,13 @@ def run_greenhouse_daily_sweep(config, max_applies=None, dry_run=False, force_he
     logging.info(f"Today's Greenhouse Applies: {applies_today}/{daily_limit} (Allowed this run: {allowed_this_run})")
     if allowed_this_run <= 0:
         logging.info("Daily Greenhouse application cap reached. Exiting cycle.")
-        return
+        return 0
 
     # Discover jobs via public API
     discovered = search_greenhouse_jobs(config, ledger, max_jobs=allowed_this_run * 2)
     if not discovered:
         logging.info("No new matching Greenhouse jobs found at this time.")
-        return
+        return 0
 
     with sync_playwright() as playwright:
         browser_context = launch_greenhouse_browser(playwright, config, force_headed=force_headed)
@@ -968,28 +967,40 @@ def run_greenhouse_daily_sweep(config, max_applies=None, dry_run=False, force_he
             browser_context.close()
 
     logging.info(f"Completed Greenhouse cycle. Applied to {applied_count} jobs.")
+    return applied_count
 
 
-def apply_single_url(url, config, dry_run=False, force_headed=False, review_mode=False):
+def apply_single_url(url, config, dry_run=False, force_headed=False, review_mode=False, company=None, title=None):
     """
     Directly apply to a specific Greenhouse job link provided via CLI or Dropzone.
     """
-    logs_dir = os.path.expanduser(config.get("paths", {}).get("logs", "~/Documents/JobAutomation/logs"))
+    logs_dir = platform_utils.resolve_path(config.get("paths", {}).get("logs"), "logs", BASE_DIR)
     ledger = load_greenhouse_ledger(logs_dir)
+
+    existing = ledger.get("applied_jobs", {}).get(url)
+    if existing and existing.get("status") in ("APPLIED", "SUBMITTED") and not dry_run:
+        logging.info(f"[Greenhouse] Already applied to {url}. Skipping duplicate.")
+        return True
+
+    inferred_co = company
+    if not inferred_co:
+        m_co = re.search(r'greenhouse\.io/([^/]+)/jobs', url)
+        inferred_co = m_co.group(1).capitalize() if m_co else "Company"
 
     job_info = {
         "url": url,
-        "title": "Direct Greenhouse Application",
-        "company": "Company",
+        "title": title or "Direct Greenhouse Application",
+        "company": inferred_co,
         "id": re.search(r'jobs/(\d+)', url).group(1) if re.search(r'jobs/(\d+)', url) else str(int(time.time()))
     }
 
+    success = False
     with sync_playwright() as playwright:
         browser_context = launch_greenhouse_browser(playwright, config, force_headed=force_headed)
         try:
-            success = apply_to_greenhouse_job(
+            success = bool(apply_to_greenhouse_job(
                 browser_context, job_info, config, dry_run=dry_run, review_mode=review_mode
-            )
+            ))
             if success and not dry_run:
                 ledger["applied_jobs"][url] = {
                     "job_id": job_info["id"],
@@ -999,15 +1010,17 @@ def apply_single_url(url, config, dry_run=False, force_headed=False, review_mode
                     "status": "APPLIED",
                     "applied_at": datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
                 }
+                ledger["last_run_at"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
                 save_greenhouse_ledger(logs_dir, ledger)
                 logging.info(f"Successfully recorded application for {url}")
         finally:
             browser_context.close()
+    return success
 
 
 def print_status(config):
     """Print current ledger and daily metrics for Greenhouse applications."""
-    logs_dir = os.path.expanduser(config.get("paths", {}).get("logs", "~/Documents/JobAutomation/logs"))
+    logs_dir = platform_utils.resolve_path(config.get("paths", {}).get("logs"), "logs", BASE_DIR)
     ledger = load_greenhouse_ledger(logs_dir)
     today_count = count_applies_today(ledger)
     total_count = len(ledger.get("applied_jobs", {}))

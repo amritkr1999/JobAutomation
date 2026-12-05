@@ -19,27 +19,27 @@ from PIL import Image, ImageEnhance, ImageFilter
 import pytesseract
 
 # Import core capabilities from agent.py
+import platform_utils
 import agent as email_agent
 
 # Base Paths
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 
 # Configure pytesseract binary path if needed
-if os.path.exists('/opt/homebrew/bin/tesseract'):
-    pytesseract.pytesseract.tesseract_cmd = '/opt/homebrew/bin/tesseract'
+platform_utils.configure_pytesseract(pytesseract)
 
 
 def get_logs_dir(config=None):
     if not config:
         config = email_agent.load_config()
-    return os.path.expanduser(config.get('paths', {}).get('logs', os.path.join(BASE_DIR, 'logs')))
+    return platform_utils.resolve_path(config.get('paths', {}).get('logs'), 'logs', BASE_DIR)
 
 
 def setup_cold_logging(logs_dir):
     os.makedirs(logs_dir, exist_ok=True)
     log_file = os.path.join(logs_dir, 'automation.log')
-    handlers = [logging.FileHandler(log_file)]
+    handlers = [logging.FileHandler(log_file, encoding='utf-8')]
     if sys.stdout.isatty():
         handlers.append(logging.StreamHandler(sys.stdout))
     logging.basicConfig(

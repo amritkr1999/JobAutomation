@@ -20,8 +20,9 @@ import requests
 import crm_tracker
 import task_manager
 import power_utils
+import platform_utils
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 LOGS_DIR = os.path.join(BASE_DIR, 'logs')
 DRAFTS_FILE = os.path.join(LOGS_DIR, 'pending_reply_drafts.json')

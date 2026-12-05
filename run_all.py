@@ -15,6 +15,7 @@ import argparse
 import subprocess
 from datetime import datetime, timedelta
 
+import platform_utils
 import agent as email_agent
 import naukri_agent
 import instahyre_agent
@@ -29,6 +30,7 @@ import cold_email_agent
 import greenhouse_agent
 import workday_agent
 import forms_agent
+import ats_bridge
 from power_utils import MacKeepAwake
 import notifier
 import keyword_tracker
@@ -39,13 +41,13 @@ import recruiter_copilot
 import recruiter_link_applier
 import reply_agent
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 
 
 def show_dashboard_status():
     """Print a clean consolidated dashboard of today's automation metrics."""
     config = email_agent.load_config()
-    logs_dir = os.path.expanduser(config.get('paths', {}).get('logs', '~/Documents/JobAutomation/logs'))
+    logs_dir = platform_utils.resolve_path(config.get('paths', {}).get('logs'), 'logs', BASE_DIR)
     today_str = datetime.now().strftime("%Y-%m-%d")
 
     quotas = quota_manager.get_all_quotas(today_str)
@@ -538,29 +540,34 @@ def show_dashboard_status():
     daily_service_loaded = False
     dropzone_service_loaded = False
     bot_service_loaded = False
-    try:
-        res = subprocess.run(["launchctl", "list"], capture_output=True, text=True, timeout=2)
-        if res.returncode == 0:
-            daily_service_loaded = "com.amrit.jobautomation.daily" in res.stdout
-            dropzone_service_loaded = "com.amrit.jobautomation" in res.stdout
-            bot_service_loaded = "com.amrit.jobautomation.bot" in res.stdout
-    except Exception:
-        pass
+    if sys.platform.startswith('darwin'):
+        try:
+            res = subprocess.run(["launchctl", "list"], capture_output=True, text=True, timeout=2)
+            if res.returncode == 0:
+                daily_service_loaded = "com.amrit.jobautomation.daily" in res.stdout
+                dropzone_service_loaded = "com.amrit.jobautomation" in res.stdout
+                bot_service_loaded = "com.amrit.jobautomation.bot" in res.stdout
+        except Exception:
+            pass
 
-    daily_plist = os.path.expanduser("~/Library/LaunchAgents/com.amrit.jobautomation.daily.plist")
-    dropzone_plist = os.path.expanduser("~/Library/LaunchAgents/com.amrit.jobautomation.plist")
-    bot_plist = os.path.expanduser("~/Library/LaunchAgents/com.amrit.jobautomation.bot.plist")
-    if not daily_service_loaded and os.path.exists(daily_plist):
-        daily_service_loaded = True
-    if not dropzone_service_loaded and os.path.exists(dropzone_plist):
-        dropzone_service_loaded = True
-    if not bot_service_loaded and os.path.exists(bot_plist):
-        bot_service_loaded = True
+        daily_plist = os.path.expanduser("~/Library/LaunchAgents/com.amrit.jobautomation.daily.plist")
+        dropzone_plist = os.path.expanduser("~/Library/LaunchAgents/com.amrit.jobautomation.plist")
+        bot_plist = os.path.expanduser("~/Library/LaunchAgents/com.amrit.jobautomation.bot.plist")
+        if not daily_service_loaded and os.path.exists(daily_plist):
+            daily_service_loaded = True
+        if not dropzone_service_loaded and os.path.exists(dropzone_plist):
+            dropzone_service_loaded = True
+        if not bot_service_loaded and os.path.exists(bot_plist):
+            bot_service_loaded = True
 
-    print(f"\n⏰ AUTOMATED BACKGROUND SCHEDULER (macOS launchd)")
-    print(f"   • 5-Wave Daily Automation (9:30, 11:30, 13:30, 15:30, 17:30): {'Active (com.amrit.jobautomation.daily)' if daily_service_loaded else 'Not Installed'}")
-    print(f"   • Dropzone Email Watcher:             {'Active - Every 5 mins (com.amrit.jobautomation)' if dropzone_service_loaded else 'Not Installed'}")
-    print(f"   • Telegram 24/7 Command Listener:     {'Active (com.amrit.jobautomation.bot)' if bot_service_loaded else 'Not Installed'}")
+    if sys.platform.startswith('darwin'):
+        print(f"\n⏰ AUTOMATED BACKGROUND SCHEDULER (macOS launchd)")
+        print(f"   • 5-Wave Daily Automation (9:30, 11:30, 13:30, 15:30, 17:30): {'Active (com.amrit.jobautomation.daily)' if daily_service_loaded else 'Not Installed'}")
+        print(f"   • Dropzone Email Watcher:             {'Active - Every 5 mins (com.amrit.jobautomation)' if dropzone_service_loaded else 'Not Installed'}")
+        print(f"   • Telegram 24/7 Command Listener:     {'Active (com.amrit.jobautomation.bot)' if bot_service_loaded else 'Not Installed'}")
+    else:
+        print(f"\n⏰ AUTOMATED BACKGROUND SCHEDULER (Windows Task Scheduler / Manual)")
+        print(f"   • Use Windows Task Scheduler to run `python run_all.py` on your desired schedule.")
 
     # 7. Notification & Telegram Bot Status
     tg_notif = notifier.TelegramNotifier()
@@ -876,7 +883,9 @@ def main():
             foundit_agent.run_foundit_pipeline(mode="apply", force_headed=force_headed)
 
         if args.apply_greenhouse:
-            print("[Unified Launcher] Running Greenhouse ATS auto-applier & board sweep...")
+            print("[Unified Launcher] Running Greenhouse ATS (Queued Links First + Board Sweep Fallback)...")
+            queued_gh = ats_bridge.process_queued_ats_tickets("greenhouse", config, dry_run=args.dry_run, force_headed=force_headed, review_mode=args.review)
+            print(f"[Unified Launcher] Greenhouse queued links applied: {queued_gh}. Running board sweep fallback...")
             greenhouse_agent.run_greenhouse_daily_sweep(config, dry_run=args.dry_run, force_headed=force_headed, review_mode=args.review)
 
         if args.greenhouse_url:
@@ -884,7 +893,9 @@ def main():
             greenhouse_agent.apply_single_url(args.greenhouse_url, config, dry_run=args.dry_run, force_headed=force_headed, review_mode=args.review)
 
         if args.apply_workday:
-            print("[Unified Launcher] Running Workday ATS auto-applier & portal sweep...")
+            print("[Unified Launcher] Running Workday ATS (Queued Links First + Portal Sweep Fallback)...")
+            queued_wd = ats_bridge.process_queued_ats_tickets("workday", config, dry_run=args.dry_run, force_headed=force_headed, review_mode=args.review)
+            print(f"[Unified Launcher] Workday queued links applied: {queued_wd}. Running portal sweep fallback...")
             workday_agent.run_workday_daily_sweep(config, dry_run=args.dry_run, force_headed=force_headed, review_mode=args.review)
 
         if args.workday_url:
@@ -909,7 +920,7 @@ def main():
 
         if args.emails:
             print("[Unified Launcher] Processing email dropzone...")
-            email_agent.process_dropzone()
+            email_agent.process_dropzone(skip_portals=True)
 
         if args.cold_email:
             print("[Unified Launcher] Executing Direct Cold Outreach Pipeline...")
@@ -1059,39 +1070,63 @@ def main():
                     except Exception as e:
                         print(f"[Unified Launcher] Phase 8 (Foundit) error (non-fatal): {e}")
 
-                # Phase 9: Greenhouse ATS
+                # Phase 9: Greenhouse ATS (Stage 1: Queued Links Priority -> Stage 2: Board Sweep Fallback)
                 gh_rem = quota_manager.get_remaining("greenhouse")
                 if gh_rem <= 0:
                     print(f"[Unified Launcher] [Quota-Aware] ⏭️ Skipping Phase 9 (Greenhouse): Daily quota reached ({quotas['portals']['greenhouse']['applied']}/{quotas['portals']['greenhouse']['limit']}).")
                 else:
                     try:
                         slice_target = quota_manager.get_wave_slice("greenhouse")
-                        print(f"[Unified Launcher] Phase 9: Running Greenhouse ATS Board Sweep (Target: {slice_target}, Remaining Today: {gh_rem})...")
-                        greenhouse_agent.run_greenhouse_daily_sweep(config, max_applies=slice_target, dry_run=args.dry_run, force_headed=force_headed, review_mode=args.review)
+                        print(f"[Unified Launcher] Phase 9: Processing Priority Greenhouse Links + Board Sweep Fallback (Wave Target: {slice_target}, Remaining Today: {gh_rem})...")
+                        q_applied = ats_bridge.process_queued_ats_tickets(
+                            "greenhouse", config, max_applies=gh_rem,
+                            dry_run=args.dry_run, force_headed=force_headed, review_mode=args.review
+                        )
+                        gh_rem_after = quota_manager.get_remaining("greenhouse")
+                        fallback_target = min(gh_rem_after, max(0, slice_target - q_applied))
+                        if fallback_target > 0:
+                            print(f"[Unified Launcher] Phase 9 (Fallback Top-Up): Sweeping Greenhouse boards for {fallback_target} more application(s)...")
+                            greenhouse_agent.run_greenhouse_daily_sweep(
+                                config, max_applies=fallback_target, dry_run=args.dry_run,
+                                force_headed=force_headed, review_mode=args.review
+                            )
                     except Exception as e:
                         print(f"[Unified Launcher] Phase 9 (Greenhouse) error (non-fatal): {e}")
 
-                # Phase 10: Workday ATS
+                # Phase 10: Workday ATS (Stage 1: Queued Links Priority -> Stage 2: Portal Sweep Fallback)
                 wd_rem = quota_manager.get_remaining("workday")
                 if wd_rem <= 0:
                     print(f"[Unified Launcher] [Quota-Aware] ⏭️ Skipping Phase 10 (Workday): Daily quota reached ({quotas['portals']['workday']['applied']}/{quotas['portals']['workday']['limit']}).")
                 else:
                     try:
                         slice_target = quota_manager.get_wave_slice("workday")
-                        print(f"[Unified Launcher] Phase 10: Running Workday ATS Portal Sweep (Target: {slice_target}, Remaining Today: {wd_rem})...")
-                        workday_agent.run_workday_daily_sweep(config, max_applies=slice_target, dry_run=args.dry_run, force_headed=force_headed, review_mode=args.review)
+                        print(f"[Unified Launcher] Phase 10: Processing Priority Workday Links + Portal Sweep Fallback (Wave Target: {slice_target}, Remaining Today: {wd_rem})...")
+                        q_applied = ats_bridge.process_queued_ats_tickets(
+                            "workday", config, max_applies=wd_rem,
+                            dry_run=args.dry_run, force_headed=force_headed, review_mode=args.review
+                        )
+                        wd_rem_after = quota_manager.get_remaining("workday")
+                        fallback_target = min(wd_rem_after, max(0, slice_target - q_applied))
+                        if fallback_target > 0:
+                            print(f"[Unified Launcher] Phase 10 (Fallback Top-Up): Sweeping Workday portals for {fallback_target} more application(s)...")
+                            workday_agent.run_workday_daily_sweep(
+                                config, max_applies=fallback_target, dry_run=args.dry_run,
+                                force_headed=force_headed, review_mode=args.review
+                            )
                     except Exception as e:
                         print(f"[Unified Launcher] Phase 10 (Workday) error (non-fatal): {e}")
 
-                # Phase 10b: Forms
+                # Phase 10b: Forms (Event-Driven: Drain All Pending Google & MS Forms Tickets up to Daily Cap)
                 forms_rem = quota_manager.get_remaining("forms")
                 if forms_rem <= 0:
                     print(f"[Unified Launcher] [Quota-Aware] ⏭️ Skipping Phase 10b (Forms): Daily quota reached ({quotas['portals']['forms']['applied']}/{quotas['portals']['forms']['limit']}).")
                 else:
                     try:
-                        slice_target = quota_manager.get_wave_slice("forms")
-                        print(f"[Unified Launcher] Phase 10b: Processing Google & Microsoft Forms Dropzone Tickets (Target: {slice_target}, Remaining Today: {forms_rem})...")
-                        forms_agent.process_forms_dropzone(config, max_applies=slice_target, dry_run=args.dry_run, force_headed=force_headed, review_mode=args.review)
+                        print(f"[Unified Launcher] Phase 10b: Processing Google & Microsoft Forms Dropzone Tickets (Remaining Today: {forms_rem})...")
+                        forms_agent.process_forms_dropzone(
+                            config, max_applies=forms_rem, dry_run=args.dry_run,
+                            force_headed=force_headed, review_mode=args.review
+                        )
                     except Exception as e:
                         print(f"[Unified Launcher] Phase 10b (Forms) error (non-fatal): {e}")
 
@@ -1099,7 +1134,7 @@ def main():
                     # Phase 11: Emails
                     try:
                         print("\n[Unified Launcher] Phase 11: Processing Cold Email Dropzone...")
-                        email_agent.process_dropzone()
+                        email_agent.process_dropzone(skip_portals=True)
                     except Exception as e:
                         print(f"[Unified Launcher] Phase 11 (Emails) error (non-fatal): {e}")
 

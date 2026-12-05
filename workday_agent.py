@@ -23,6 +23,7 @@ from urllib.parse import urlparse, urljoin
 
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
 
+import platform_utils
 import agent as email_agent
 import naukri_agent
 import power_utils
@@ -32,7 +33,7 @@ import keyword_tracker
 import qa_memory
 import ai_question_solver
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 
 logging.basicConfig(
@@ -110,24 +111,22 @@ def count_applies_today(ledger):
 def launch_workday_browser(playwright, config, force_headed=False):
     """Launch persistent Google Chrome context dedicated to Workday automation."""
     wd_cfg = config.get('workday', {})
-    profile_dir = os.path.expanduser(
-        wd_cfg.get('browser_profile_dir', '~/Documents/JobAutomation/browser_profile/workday')
+    profile_dir = platform_utils.resolve_path(
+        wd_cfg.get('browser_profile_dir'),
+        'browser_profile/workday',
+        BASE_DIR
     )
     os.makedirs(profile_dir, exist_ok=True)
     naukri_agent.cleanup_stale_chrome_locks(profile_dir)
 
-    chrome_exec = wd_cfg.get('chrome_executable', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    chrome_exec = platform_utils.resolve_chrome_executable(wd_cfg.get('chrome_executable'))
     headless = False if force_headed else bool(wd_cfg.get('headless', True))
 
     launch_kwargs = {
         "user_data_dir": profile_dir,
         "headless": headless,
         "viewport": {"width": 1440, "height": 900},
-        "user_agent": (
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/131.0.0.0 Safari/537.36"
-        ),
+        "user_agent": platform_utils.get_browser_user_agent(),
         "args": [
             "--disable-blink-features=AutomationControlled",
             "--disable-infobars",
@@ -135,7 +134,7 @@ def launch_workday_browser(playwright, config, force_headed=False):
             "--no-default-browser-check",
         ]
     }
-    if os.path.exists(chrome_exec):
+    if chrome_exec and os.path.exists(chrome_exec):
         launch_kwargs["executable_path"] = chrome_exec
 
     context = playwright.chromium.launch_persistent_context(**launch_kwargs)
@@ -756,7 +755,7 @@ def solve_workday_application(page, job_info, config, dry_run=False, review_mode
             break
 
     # Outcome Handling
-    logs_dir = os.path.expanduser(config.get("paths", {}).get("logs", "~/Documents/JobAutomation/logs"))
+    logs_dir = platform_utils.resolve_path(config.get("paths", {}).get("logs"), "logs", BASE_DIR)
     job_id = re.search(r'([A-Za-z0-9_-]+)$', url.split('?')[0]).group(1) if re.search(r'([A-Za-z0-9_-]+)$', url.split('?')[0]) else str(int(time.time()))
 
     # If wizard stopped without reaching review stage
@@ -829,9 +828,9 @@ def run_workday_daily_sweep(config, max_applies=None, dry_run=False, force_heade
     wd_cfg = config.get("workday", {})
     if not wd_cfg.get("enabled", True):
         logging.info("Workday automation is disabled in config.json.")
-        return
+        return 0
 
-    logs_dir = os.path.expanduser(config.get("paths", {}).get("logs", "~/Documents/JobAutomation/logs"))
+    logs_dir = platform_utils.resolve_path(config.get("paths", {}).get("logs"), "logs", BASE_DIR)
     ledger = load_workday_ledger(logs_dir)
 
     daily_limit = wd_cfg.get("daily_apply_limit", 20)
@@ -844,12 +843,12 @@ def run_workday_daily_sweep(config, max_applies=None, dry_run=False, force_heade
     logging.info(f"Today's Workday Applies: {applies_today}/{daily_limit} (Allowed this run: {allowed_this_run})")
     if allowed_this_run <= 0:
         logging.info("Daily Workday application cap reached. Exiting cycle.")
-        return
+        return 0
 
     portals = wd_cfg.get("target_portals", [])
     if not portals:
         logging.info("No target_portals configured in config.json workday section.")
-        return
+        return 0
 
     with sync_playwright() as playwright:
         browser_context = launch_workday_browser(playwright, config, force_headed=force_headed)
@@ -905,50 +904,59 @@ def run_workday_daily_sweep(config, max_applies=None, dry_run=False, force_heade
             browser_context.close()
 
     logging.info(f"Completed Workday cycle. Processed {applied_count} application(s).")
+    return applied_count
 
 
-def apply_single_url(url, config, dry_run=False, force_headed=False, review_mode=False):
+def apply_single_url(url, config, dry_run=False, force_headed=False, review_mode=False, company=None, title=None):
     """
     Directly solve and apply to a specific Workday job link provided via CLI or Dropzone.
     """
-    logs_dir = os.path.expanduser(config.get("paths", {}).get("logs", "~/Documents/JobAutomation/logs"))
+    logs_dir = platform_utils.resolve_path(config.get("paths", {}).get("logs"), "logs", BASE_DIR)
     ledger = load_workday_ledger(logs_dir)
+
+    existing = ledger.get("applied_jobs", {}).get(url)
+    if existing and existing.get("status") in ("APPLIED", "SUBMITTED") and not dry_run:
+        logging.info(f"[Workday] Already applied to {url}. Skipping duplicate.")
+        return True
 
     # Infer company from subdomain: e.g. https://adobe.wd5.myworkdayjobs.com -> Adobe
     netloc = urlparse(url).netloc
-    company = netloc.split('.')[0].capitalize() if netloc else "Company"
+    inferred_company = company or (netloc.split('.')[0].capitalize() if netloc else "Company")
 
     job_info = {
         "url": url,
-        "title": "Direct Workday Application",
-        "company": company,
+        "title": title or "Direct Workday Application",
+        "company": inferred_company,
     }
 
+    success = False
     with sync_playwright() as playwright:
         browser_context = launch_workday_browser(playwright, config, force_headed=force_headed)
         try:
             page = browser_context.new_page()
-            success = solve_workday_application(
+            success = bool(solve_workday_application(
                 page, job_info, config, dry_run=dry_run, review_mode=review_mode
-            )
+            ))
             page.close()
             if success and not dry_run:
                 ledger["applied_jobs"][url] = {
-                    "company": company,
+                    "company": inferred_company,
                     "title": job_info["title"],
                     "url": url,
                     "status": "APPLIED",
                     "applied_at": datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
                 }
+                ledger["last_run_at"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
                 save_workday_ledger(logs_dir, ledger)
                 logging.info(f"Successfully recorded Workday application for {url}")
         finally:
             browser_context.close()
+    return success
 
 
 def print_status(config):
     """Print current ledger and daily metrics for Workday applications."""
-    logs_dir = os.path.expanduser(config.get("paths", {}).get("logs", "~/Documents/JobAutomation/logs"))
+    logs_dir = platform_utils.resolve_path(config.get("paths", {}).get("logs"), "logs", BASE_DIR)
     ledger = load_workday_ledger(logs_dir)
     today_count = count_applies_today(ledger)
     total_count = len(ledger.get("applied_jobs", {}))

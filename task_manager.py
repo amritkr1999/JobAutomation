@@ -6,12 +6,14 @@ interactions, interviews, code challenges, document requests, and follow-ups.
 """
 
 import os
+import sys
 import json
 import logging
 import subprocess
 from datetime import datetime, timedelta
+import platform_utils
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 LOGS_DIR = os.path.join(BASE_DIR, 'logs')
 TASKS_FILE = os.path.join(LOGS_DIR, 'tasks.json')
 
@@ -213,6 +215,8 @@ def get_pending_tasks(priority_sort: bool = True) -> list:
 
 def add_to_macos_reminders(task: dict) -> bool:
     """Optionally sync task to native macOS Reminders application via osascript."""
+    if sys.platform != 'darwin':
+        return False
     try:
         title = task.get("title", "").replace('"', '\\"')
         notes = f"Company: {task.get('company')} | Role: {task.get('role')} | URL: {task.get('action_url')}".replace('"', '\\"')

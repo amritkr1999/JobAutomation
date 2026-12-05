@@ -10,8 +10,9 @@ import re
 import json
 import logging
 from datetime import datetime
+import platform_utils
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 LOGS_DIR = os.path.join(BASE_DIR, 'logs')
 CRM_FILE = os.path.join(LOGS_DIR, 'recruiter_crm.json')
 SENT_EMAILS_FILE = os.path.join(LOGS_DIR, 'sent_emails.json')
@@ -107,6 +108,8 @@ def is_valid_recruiter_email(email_str: str) -> bool:
     if not EMAIL_REGEX.match(em):
         return False
     if '..' in em or em.endswith('.'):
+        return False
+    if 'autoapplydummy' in em:
         return False
     if CORRUPT_SUFFIX_REGEX.search(em):
         return False

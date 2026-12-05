@@ -25,12 +25,12 @@ from collections import Counter
 import requests
 from PIL import Image, ImageEnhance, ImageFilter
 import pytesseract
+import platform_utils
 
 # Configure pytesseract binary path if needed
-if os.path.exists('/opt/homebrew/bin/tesseract'):
-    pytesseract.pytesseract.tesseract_cmd = '/opt/homebrew/bin/tesseract'
+platform_utils.configure_pytesseract(pytesseract)
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 LOGS_DIR = os.path.join(BASE_DIR, 'logs')
 
@@ -788,7 +788,7 @@ def process_pending_screenshots(dropzone_dir, config=None, logs_dir=LOGS_DIR):
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
-    test_dropzone = os.path.expanduser('~/Documents/JobAutomation/dropzone')
+    test_dropzone = os.path.join(BASE_DIR, 'dropzone')
     print("Testing Intent Miner on dropzone:", test_dropzone)
     recompute_user_intent_profile()
     print("Intent Profile initialized successfully.")

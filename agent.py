@@ -32,15 +32,16 @@ import ctypes
 import shutil
 import subprocess
 import time
+import tempfile
+import platform_utils
 import optimizer
 import intent_miner
 
 # Configure pytesseract binary path if needed
-if os.path.exists('/opt/homebrew/bin/tesseract'):
-    pytesseract.pytesseract.tesseract_cmd = '/opt/homebrew/bin/tesseract'
+platform_utils.configure_pytesseract(pytesseract)
 
 # Base Directories
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 
 
@@ -73,7 +74,7 @@ def load_config():
 def setup_logging(logs_dir):
     os.makedirs(logs_dir, exist_ok=True)
     log_file = os.path.join(logs_dir, 'automation.log')
-    handlers = [logging.FileHandler(log_file)]
+    handlers = [logging.FileHandler(log_file, encoding='utf-8')]
     if sys.stdout.isatty():
         handlers.append(logging.StreamHandler(sys.stdout))
     logging.basicConfig(
@@ -120,7 +121,7 @@ def extract_text_from_file(file_path):
     enable_macos_dataless_materialization()
 
     # Copy to a safe local temporary file using pure binary stream to avoid macOS FileProvider xattr locks (EDEADLK)
-    temp_dir = "/tmp/job_processing_temp"
+    temp_dir = os.path.join(tempfile.gettempdir(), "job_processing_temp")
     os.makedirs(temp_dir, exist_ok=True)
     temp_file = os.path.join(temp_dir, f"temp_job_{os.getpid()}_{abs(hash(file_path)) % 100000}{ext}")
     
@@ -713,10 +714,11 @@ def validate_and_refine_llm_text(config, text, text_type, jd_info, fallback_text
         low = candidate_str.lower()
         forbidden = [
             'current ctc', 'expected ctc', 'notice period', 'here is', 'this paragraph',
-            '[company]', '<company>', 'insert company', 'dear hiring'
+            '[company]', '<company>', 'insert company', 'dear hiring',
+            'reducing query speed', 'decreasing query speed', 'lowering query speed', 'cutting query speed'
         ]
         if any(f in low for f in forbidden):
-            return False, "Contains forbidden meta/HR phrase"
+            return False, "Contains forbidden meta/HR phrase or inverted metric"
         if 'innoforge' in low and (jd_info.get('company_name') or '').lower() != 'innoforge':
             return False, "Contains sidebar ad hallucination (InnoForge)"
         tech_terms = ['java', 'spring', 'react', 'python', 'aws', 'postgres', 'microservices', 'api', 'sql', 'docker', 'kafka']
@@ -730,13 +732,14 @@ def validate_and_refine_llm_text(config, text, text_type, jd_info, fallback_text
 
     logging.info(f"[Quality Gate] Regenerating {text_type} ({reason})...")
     repair_prompt = f"""
-Rewrite the following {text_type} for Amrit Kumar (Full Stack Developer, 3+ YOE in Java 21, Spring Boot 3, Microservices, React 19, Python FastAPI, PostgreSQL, AWS).
+Rewrite the following {text_type} for Amrit Kumar (Full Stack Developer, 3.5+ YOE in Java 21, Spring Boot 3, Microservices, React 19, Python FastAPI, PostgreSQL, AWS).
 Target Role: {jd_info.get('job_title')}
 Target Technical Skills: {', '.join(jd_info.get('key_requirements', []))}
 
 STRICT REQUIREMENTS:
 - 2 to 3 concise, high-impact sentences (80 to 450 characters total).
-- Include concrete metrics (e.g. 35% faster server response times, 40% lower DB query latency, or 65% faster query speeds).
+- Include concrete metrics (e.g. 35% faster server response times, 40% lower DB query latency, or 65% improved query performance).
+- Say "improving query performance" or "reducing query latency", NEVER "reducing query speeds".
 - Mention ONLY technical skills and engineering achievements. NEVER mention CTC, salary, or notice period.
 - Output ONLY the final text with no preamble or quotes.
 """
@@ -934,9 +937,9 @@ def generate_tailored_resume_summary(config, jd_info, jd_text):
                 few_shot_block = "\nHigh-Performing Reference Summaries:\n" + "\n\n".join(formatted_ex) + "\n"
 
     prompt = f"""
-Candidate: Amrit Kumar (Full Stack Developer, 3+ years experience).
+Candidate: Amrit Kumar (Full Stack Developer, 3.5+ years experience).
 Core Tech: Java 21, Spring Boot 3, Hibernate/JPA, Microservices Architecture, React 19, Python FastAPI, PostgreSQL, Docker, AWS, Kafka.
-Key Metrics: Reduced server response times by 35%, DB query latency by 40%, and skill-matching query speeds by 65%.
+Key Metrics: Reduced server response times by 35%, reduced DB query latency by 40%, and improved skill-matching query performance by 65%.
 {few_shot_block}
 Target Job Info:
 Role: {jd_info.get('job_title')}
@@ -945,6 +948,7 @@ Key Technical Requirements: {', '.join(jd_info.get('key_requirements', []))}
 Write a 2-3 sentence tailored Professional Summary for Amrit's resume that directly aligns his technical expertise and quantified achievements with these requirements.
 STRICT RULES:
 - Focus strictly on software engineering, architecture, and technical skills. NEVER mention CTC, salary, notice period, or the target company's name in the resume summary.
+- Say "improving query performance" or "reducing query latency", NEVER "reducing query speeds".
 - DO NOT include any conversational phrase like 'Here is a summary'. Output ONLY the summary text directly.
 """
     summary = query_ollama(config, prompt)
@@ -976,7 +980,7 @@ Candidate Core Skills:
 - Programming Languages: Java 21 (LTS), Python 3.9+, TypeScript, JavaScript (ES6+), SQL, HTML5, CSS3, C++
 - Backend & Frameworks: Spring Boot 3, Spring Security, JPA / Hibernate, RESTful APIs, Microservices, HikariCP, Kafka, Node.js, JWT
 - AI & Data Engineering: Python FastAPI, AsyncIO, Ollama (Deepseek Vision OCR, Llama 3.1:8b), Pydantic v2, Google Gemini API
-- Frontend & Mobile: React 19, React.js, Redux, Angular, TypeScript, Vite, React Native (Expo SDK 56), Tailwind CSS
+- Frontend & Mobile: React 19, Redux, Angular, Vite, React Native (Expo), Tailwind CSS
 - Databases & Caching: PostgreSQL 17 (Query Optimization, JPA Mappings), MySQL, MongoDB, Redis 7 Caching
 - Cloud & DevOps: AWS (EC2, S3, RDS, CloudWatch, IAM), Oracle Cloud (OCI), Docker, Docker Compose, GitHub Actions CI/CD
 
@@ -988,7 +992,7 @@ Return ONLY valid JSON mapping category titles to skill strings. Example:
   "Backend & Frameworks": "Spring Boot 3, Spring Security, JPA / Hibernate, RESTful APIs, Microservices, HikariCP, Kafka, Node.js, JWT",
   "Cloud & DevOps": "AWS (EC2, S3, RDS, CloudWatch, IAM), Oracle Cloud (OCI), Docker, Docker Compose, GitHub Actions CI/CD",
   "Programming Languages": "Java 21 (LTS), Python 3.9+, TypeScript, JavaScript (ES6+), SQL, HTML5, CSS3, C++",
-  "Frontend & Mobile": "React 19, React.js, Redux, Angular, TypeScript, Vite, React Native (Expo SDK 56), Tailwind CSS",
+  "Frontend & Mobile": "React 19, Redux, Angular, Vite, React Native (Expo), Tailwind CSS",
   "Databases & Caching": "PostgreSQL 17 (Query Optimization, JPA Mappings), MySQL, MongoDB, Redis 7 Caching",
   "AI & Data Engineering": "Python FastAPI, AsyncIO, Ollama (Deepseek Vision OCR, Llama 3.1:8b), Pydantic v2, Google Gemini API"
 }}
@@ -1002,7 +1006,7 @@ Return ONLY valid JSON mapping category titles to skill strings. Example:
         "Backend & Frameworks": "Spring Boot 3, Spring Security, JPA / Hibernate, RESTful APIs, Microservices, HikariCP, Kafka, Node.js, JWT",
         "Cloud & DevOps": "AWS (EC2, S3, RDS, CloudWatch, IAM), Oracle Cloud (OCI), Docker, Docker Compose, GitHub Actions CI/CD, Git",
         "Programming Languages": "Java 21 (LTS), Python 3.9+, TypeScript, JavaScript (ES6+), SQL, HTML5, CSS3, C++",
-        "Frontend & Mobile": "React 19, React.js, Redux, Angular, TypeScript, Vite, React Native (Expo SDK 56), Tailwind CSS",
+        "Frontend & Mobile": "React 19, Redux, Angular, Vite, React Native (Expo), Tailwind CSS",
         "Databases & Caching": "PostgreSQL 17 (Query Optimization, JPA Mappings), MySQL, MongoDB, Redis 7 Caching",
         "AI & Data Engineering": "Python FastAPI, AsyncIO, Ollama (Deepseek Vision OCR, Llama 3.1:8b), Pydantic v2, Google Gemini API"
     }
@@ -1032,15 +1036,15 @@ def select_tailored_projects(config, jd_info, jd_text=""):
             "bullets": [
                 "Multi-Tier Monorepo Architecture: Spring Boot 3 REST API, Python FastAPI AI engine, React 19 Vite web app, React Native Expo mobile app, Chrome Extension.",
                 "Async AI & Vision OCR Pipeline: 5-stage Python AI pipeline using Ollama (Deepseek Vision OCR & Llama 3.1:8b) and Gemini API fallback.",
-                "Database Optimization: Refactored database schemas and configured HikariCP connection pooling, improving skill-matching query speeds by 65%."
+                "Database Optimization: Refactored database schemas and configured HikariCP connection pooling, improving skill-matching query performance by 65%."
             ]
         },
         {
             "id": "vendorinfra",
             "title": "<b>VendorInfra — B2B Vendor & Contractor Procurement Platform</b> (Solution Architect & Full Stack Developer)",
             "bullets": [
-                "B2B Procurement Platform: Spearheaded end-to-end development for the Indian construction sector using Spring Boot 3, React 19, and PostgreSQL.",
-                "Cloud Infrastructure: Architected solution schema and managed AWS infrastructure (S3, RDS) with automated deployment pipelines and secure DB backups."
+                "B2B Procurement Platform: Architected multi-tenant construction procurement workflows and RBAC using Spring Boot 3, React 19, TypeScript, and PostgreSQL.",
+                "Cloud Infrastructure: Provisioned AWS infrastructure (EC2, S3, RDS) with automated deployment pipelines, encrypted DB backups, and CloudWatch alerting."
             ]
         },
         {
@@ -1055,7 +1059,7 @@ def select_tailored_projects(config, jd_info, jd_text=""):
             "id": "arog",
             "title": "<b>AROG — Full Stack Health Management System</b> (Full Stack Developer)",
             "bullets": [
-                "Clinical Workflow Digitization: Architected ABDM-compliant Health Management System integrating real-time telemedicine and secure EHR management.",
+                "Clinical Workflow Digitization: Architected ABDM-compliant Health Management System integrating real-time telemedicine and secure EHR management using Spring Boot 3 and Angular.",
                 "Interoperable Architecture: Scaled clinical workflow modules across clinics in Gujarat with strict data integrity and high availability."
             ]
         }
@@ -1091,8 +1095,8 @@ def select_tailored_experience_bullets(jd_info):
 
     exp1_pool = [
         (
-            ["spring", "react", "postgres", "fullstack", "full stack", "b2b", "java"],
-            "Spearheaded end-to-end development of VendorInfra, a B2B vendor/contractor procurement platform using Spring Boot, React, and PostgreSQL."
+            ["spring", "react", "typescript", "postgres", "fullstack", "full stack", "b2b", "java"],
+            "Spearheaded end-to-end development of VendorInfra, a B2B vendor and contractor procurement platform using Spring Boot 3, React 19, TypeScript, and PostgreSQL."
         ),
         (
             ["fde", "forward deployed", "solutions", "client", "integration", "procurement", "architecture", "tpm", "project manager", "delivery"],
@@ -1126,8 +1130,8 @@ def select_tailored_experience_bullets(jd_info):
             "Automated data validation and anomaly detection workflows in Python and SQL, eliminating record discrepancies to achieve a 99.8% data quality accuracy rate ahead of compliance audits."
         ),
         (
-            ["fullstack", "full stack", "react", "healthcare", "abdm", "workflow", "api"],
-            "Co-developed AROG, an ABDM-compliant health management platform for clinics across Gujarat, digitizing clinical workflows and EHR data interchange."
+            ["fullstack", "full stack", "angular", "healthcare", "abdm", "workflow", "api"],
+            "Co-developed AROG, an ABDM-compliant health management platform for clinics across Gujarat using Spring Boot 3 and Angular, digitizing clinical workflows and EHR data interchange."
         ),
         (
             ["ai", "llm", "python", "fastapi", "automation", "productivity", "tooling"],
@@ -1155,24 +1159,10 @@ def select_tailored_experience_bullets(jd_info):
 
 
 def build_adaptive_subtitle(jd_info):
+    from resume_engine import build_adaptive_subtitle as _build_sub
     role = clean_job_title(jd_info.get('job_title', 'Full Stack Developer'))
-    role_lower = role.lower()
-    if any(k in role_lower for k in ["data analyst", "business intelligence", "bi analyst", "analytics"]):
-        core_stack = ["SQL", "Python", "Power BI", "PostgreSQL", "ETL", "Data Modeling"]
-    elif any(k in role_lower for k in ["data scientist", "machine learning", "data science", "nlp"]):
-        core_stack = ["Python", "Machine Learning", "NLP", "SQL", "FastAPI", "Data Modeling"]
-    elif any(k in role_lower for k in ["forward deployed", "fde", "solutions engineer", "deployment engineer", "solution engineer"]):
-        core_stack = ["Python", "Java", "PostgreSQL", "AWS", "API Integrations", "Client Solutions"]
-    elif any(k in role_lower for k in ["technical project manager", "project manager", "tpm", "scrum master", "delivery manager", "program manager"]):
-        core_stack = ["Agile / Scrum", "Sprint Delivery", "System Architecture", "Jira", "Risk Management", "Stakeholder Alignment"]
-    else:
-        core_stack = ["Java 21", "Spring Boot 3", "Microservices", "React 19", "Python FastAPI", "AWS"]
-    reqs_lower = " ".join(jd_info.get('key_requirements', [])).lower()
-    if "kafka" in reqs_lower and "Kafka" not in core_stack:
-        core_stack.insert(3, "Kafka")
-    if "postgres" in reqs_lower and "PostgreSQL" not in core_stack:
-        core_stack.insert(4, "PostgreSQL")
-    return f"{role} | {' • '.join(core_stack[:5])}"
+    reqs = jd_info.get('key_requirements', [])
+    return _build_sub(role, reqs[:3] if isinstance(reqs, list) else None)
 
 
 def create_tailored_pdf_resume(output_path, profile, jd_info, jd_text=""):
@@ -1268,20 +1258,21 @@ def create_tailored_pdf_cover_letter(output_path, profile, jd_info, alignment_pa
     salutation = f"Dear {recruiter_name}," if recruiter_name else "Dear Hiring Manager,"
 
     # Select dynamic project highlight based on JD requirements
+    curr_company = (profile or {}).get('current_company', 'Ishavx Technology')
     reqs_lower = " ".join(jd_info.get('key_requirements', [])).lower()
     if any(k in reqs_lower for k in ['python', 'fastapi', 'ai', 'llm']):
         project_highlight = (
-            "In addition to my enterprise work at Tech Solutions Inc. and Global Software Systems, I architected <b>Auto Apply Pro (EasyNaukri)</b>—a multi-tier platform "
-            "combining a Spring Boot 3 REST backend, an asynchronous Python FastAPI AI pipeline, and a React 19 frontend, improving database query speeds by 65%."
+            f"In addition to my enterprise work at {curr_company} and Argusoft, I architected <b>Auto Apply Pro (EasyNaukri)</b>—a multi-tier platform "
+            "combining a Spring Boot 3 REST backend, an asynchronous Python FastAPI AI pipeline, and a React 19 frontend, improving database query performance by 65%."
         )
     elif any(k in reqs_lower for k in ['react', 'frontend', 'full stack', 'fullstack', 'aws']):
         project_highlight = (
-            "In my recent roles at Tech Solutions Inc. and Global Software Systems, I spearheaded <b>VendorInfra</b> (a B2B procurement platform built with Spring Boot 3, "
-            "React 19, PostgreSQL, and AWS EC2/RDS/S3) and scaled <b>Medplat</b> (a national health data platform serving millions of records), cutting API response times by 35% and query latency by 40%."
+            f"In my recent roles at {curr_company} and Argusoft, I spearheaded <b>VendorInfra</b> (a B2B procurement platform built with Spring Boot 3, "
+            "React 19, TypeScript, PostgreSQL, and AWS EC2/RDS/S3) and scaled <b>Medplat</b> (a national health data platform serving millions of records), cutting API response times by 35% and query latency by 40%."
         )
     else:
         project_highlight = (
-            "In my recent engineering roles at Tech Solutions Inc. and Global Software Systems, I specialized in architecting high-throughput Spring Boot microservices, "
+            f"In my recent engineering roles at {curr_company} and Argusoft, I specialized in architecting high-throughput Spring Boot 3 microservices, "
             "RESTful APIs, and relational database schemas (PostgreSQL, MySQL) for national-scale platforms like <b>Medplat</b> and <b>VendorInfra</b>—reducing server response times by 35% and query latency by 40%."
         )
 
@@ -2324,8 +2315,10 @@ def maybe_run_daily_naukri_automation(config, logs_dir, force_naukri=False):
     if not naukri_cfg.get('enabled', True) and not force_naukri:
         return
 
-    profile_dir = os.path.expanduser(
-        naukri_cfg.get('browser_profile_dir', '~/Documents/JobAutomation/browser_profile/naukri')
+    profile_dir = platform_utils.resolve_path(
+        naukri_cfg.get('browser_profile_dir'),
+        'browser_profile/naukri',
+        BASE_DIR
     )
     if not force_naukri and not os.path.exists(profile_dir):
         return
@@ -2358,8 +2351,10 @@ def maybe_run_daily_instahyre_automation(config, logs_dir, force_instahyre=False
     if not insta_cfg.get('enabled', True) and not force_instahyre:
         return
 
-    profile_dir = os.path.expanduser(
-        insta_cfg.get('browser_profile_dir', '~/Documents/JobAutomation/browser_profile/instahyre')
+    profile_dir = platform_utils.resolve_path(
+        insta_cfg.get('browser_profile_dir'),
+        'browser_profile/instahyre',
+        BASE_DIR
     )
     if not force_instahyre and not os.path.exists(profile_dir):
         return
@@ -2396,8 +2391,10 @@ def maybe_run_daily_linkedin_automation(config, logs_dir, force_linkedin=False):
     if not li_cfg.get('enabled', True) and not force_linkedin:
         return
 
-    profile_dir = os.path.expanduser(
-        li_cfg.get('browser_profile_dir', '~/Documents/JobAutomation/browser_profile/linkedin')
+    profile_dir = platform_utils.resolve_path(
+        li_cfg.get('browser_profile_dir'),
+        'browser_profile/linkedin',
+        BASE_DIR
     )
     if not force_linkedin and not os.path.exists(profile_dir):
         return
@@ -2460,21 +2457,25 @@ def is_career_advice_or_strategy(text: str, filename: str) -> bool:
     return False
 
 
-def process_dropzone():
-    import fcntl
-    lock_path = "/tmp/job_automation_agent.lock"
-    lock_file = open(lock_path, "w")
-    try:
-        fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except (BlockingIOError, IOError):
+def process_dropzone(skip_portals=False):
+    lock_path = platform_utils.get_lock_path("job_automation_agent.lock")
+    lock_file = platform_utils.acquire_nonblocking_lock(lock_path)
+    if lock_file is None:
         print("Another instance of Job Automation is currently executing. Skipping to prevent duplicate emails.")
         return
 
+    try:
+        return _process_dropzone_locked(skip_portals=skip_portals)
+    finally:
+        platform_utils.release_lock(lock_file)
+
+
+def _process_dropzone_locked(skip_portals=False):
     config = load_config()
     paths = config.get('paths', {})
     dropzone_dir = get_dropzone_path(config)
-    output_dir = os.path.expanduser(paths.get('output', '~/Documents/JobAutomation/output'))
-    logs_dir = os.path.expanduser(paths.get('logs', '~/Documents/JobAutomation/logs'))
+    output_dir = platform_utils.resolve_path(paths.get('output'), 'output', BASE_DIR)
+    logs_dir = platform_utils.resolve_path(paths.get('logs'), 'logs', BASE_DIR)
     
     setup_logging(logs_dir)
     os.makedirs(output_dir, exist_ok=True)
@@ -2486,17 +2487,27 @@ def process_dropzone():
     force_instahyre = '--instahyre' in sys.argv
     force_linkedin = '--linkedin' in sys.argv
 
-    # Run daily 9:00 AM Naukri, Instahyre & LinkedIn Profile Refresh & Auto-Appliers (9 <= hour < 18)
-    if force_naukri or (9 <= current_hour < 18):
+    # Run daily Naukri, Instahyre & LinkedIn only when explicitly requested or when the 5-wave scheduler isn't managing them
+    unified_managed = skip_portals or os.environ.get("JOB_AUTO_UNIFIED") == "1"
+    daily_plist_active = os.path.exists(os.path.expanduser("~/Library/LaunchAgents/com.amrit.jobautomation.daily.plist"))
+    if force_naukri or (not unified_managed and not daily_plist_active and 9 <= current_hour < 18):
         maybe_run_daily_naukri_automation(config, logs_dir, force_naukri=force_naukri)
-    if force_instahyre or (9 <= current_hour < 18):
+    if force_instahyre or (not unified_managed and not daily_plist_active and 9 <= current_hour < 18):
         maybe_run_daily_instahyre_automation(config, logs_dir, force_instahyre=force_instahyre)
-    if force_linkedin or (9 <= current_hour < 18):
+    if force_linkedin or (not unified_managed and not daily_plist_active and 9 <= current_hour < 18):
         maybe_run_daily_linkedin_automation(config, logs_dir, force_linkedin=force_linkedin)
+
+    # Process any queued ATS / Google & MS Forms Dropzone tickets immediately (24/7, not gated by cold-email hours)
+    try:
+        import ats_bridge
+        for ats_kind in ("greenhouse", "workday", "forms"):
+            ats_bridge.process_queued_ats_tickets(ats_kind, config)
+    except Exception as e:
+        logging.debug(f"[ATS Bridge] Dropzone pre-window ticket check notice: {e}")
 
     # Check 10:00 AM to 6:00 PM processing window (10 <= hour < 18, unless --force flag is passed)
     if not force_run and not (10 <= current_hour < 18):
-        logging.info(f"Current time ({now.strftime('%H:%M')}) is outside the active dispatch window (10:00 AM - 6:00 PM). Dropzone items will be preserved and processed when the window opens at 10:00 AM.")
+        logging.info(f"Current time ({now.strftime('%H:%M')}) is outside the active dispatch window (10:00 AM - 6:00 PM). Cold email items will be preserved and processed when the window opens at 10:00 AM.")
         return
 
     logging.info(f"Active Dropzone Directory: {dropzone_dir}")
@@ -2517,7 +2528,7 @@ def process_dropzone():
     except Exception as e:
         logging.debug(f"[RecruiterCopilot] Periodic sweep notice: {e}")
     
-    local_dropzone = os.path.expanduser('~/Documents/JobAutomation/dropzone')
+    local_dropzone = os.path.join(BASE_DIR, 'dropzone')
     os.makedirs(local_dropzone, exist_ok=True)
     local_cold = os.path.join(local_dropzone, 'cold_emails')
     os.makedirs(local_cold, exist_ok=True)
@@ -2596,12 +2607,16 @@ def process_dropzone():
         ats_type, ats_url = ats_bridge.find_ats_url_in_text(jd_text, resolve_shorteners=True)
         if ats_type and ats_url:
             logging.info(f"[ATS Classifier] Detected {ats_type.upper()} Job URL in {filename}: {ats_url}. Routing to {ats_type.title()} Agent...")
-            ats_bridge.dispatch_ats_url(ats_type, ats_url, config)
-            try:
-                os.remove(file_path)
-                logging.info(f"Cleaned up processed {ats_type.title()} dropzone file: {filename}")
-            except Exception as e:
-                logging.error(f"Error removing dropzone file {filename}: {e}")
+            t_company, t_title, _ = ats_bridge._parse_ticket_metadata(jd_text)
+            ok = ats_bridge.dispatch_ats_url(ats_type, ats_url, config, company=t_company, title=t_title)
+            if ok:
+                try:
+                    os.remove(file_path)
+                    logging.info(f"Cleaned up processed {ats_type.title()} dropzone file: {filename}")
+                except Exception as e:
+                    logging.error(f"Error removing dropzone file {filename}: {e}")
+            else:
+                logging.warning(f"[ATS Classifier] {ats_type.title()} dispatch did not confirm submission for {filename}; keeping ticket for retry.")
             continue
 
         # Check if dropped file contains an Instagram Reel / YouTube Shorts URL

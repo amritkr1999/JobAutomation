@@ -21,6 +21,8 @@ import urllib.parse
 from datetime import datetime, timedelta
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
+import platform_utils
+
 # Core system imports
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 if BASE_DIR not in sys.path:
@@ -129,6 +131,8 @@ class ActionManager:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 cwd=BASE_DIR,
                 bufsize=1
             )
@@ -455,18 +459,19 @@ def get_system_state() -> dict:
         "supports_refresh": False
     })
 
-    # 7. System Background Daemons (launchd)
+    # 7. System Background Daemons (launchd on macOS)
     daily_loaded = False
     dropzone_loaded = False
     bot_loaded = False
-    try:
-        res = subprocess.run(["launchctl", "list"], capture_output=True, text=True, timeout=1.5)
-        if res.returncode == 0:
-            daily_loaded = "com.amrit.jobautomation.daily" in res.stdout
-            dropzone_loaded = "com.amrit.jobautomation" in res.stdout
-            bot_loaded = "com.amrit.jobautomation.bot" in res.stdout
-    except Exception:
-        pass
+    if sys.platform.startswith('darwin'):
+        try:
+            res = subprocess.run(["launchctl", "list"], capture_output=True, text=True, timeout=1.5)
+            if res.returncode == 0:
+                daily_loaded = "com.amrit.jobautomation.daily" in res.stdout
+                dropzone_loaded = "com.amrit.jobautomation" in res.stdout
+                bot_loaded = "com.amrit.jobautomation.bot" in res.stdout
+        except Exception:
+            pass
 
     # 8. Compile Urgent Attention Alerts
     urgent_alerts = []

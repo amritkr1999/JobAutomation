@@ -17,12 +17,13 @@ import argparse
 import urllib.parse
 from datetime import datetime
 
+import platform_utils
+
 # Optional dependencies handled gracefully
 try:
     from PIL import Image, ImageEnhance
     import pytesseract
-    if os.path.exists('/opt/homebrew/bin/tesseract'):
-        pytesseract.pytesseract.tesseract_cmd = '/opt/homebrew/bin/tesseract'
+    platform_utils.configure_pytesseract(pytesseract)
     OCR_AVAILABLE = True
 except Exception:
     OCR_AVAILABLE = False
@@ -34,7 +35,7 @@ except Exception:
     PLAYWRIGHT_AVAILABLE = False
 
 # Base Paths
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 LOGS_DIR = os.path.join(BASE_DIR, 'logs')
 QUEUE_FILE = os.path.join(LOGS_DIR, 'whatsapp_leads_queue.json')
@@ -57,7 +58,7 @@ def setup_logging(logs_dir: str = LOGS_DIR):
     """Setup structured logging for WhatsApp agent."""
     os.makedirs(logs_dir, exist_ok=True)
     log_file = os.path.join(logs_dir, 'automation.log')
-    handlers = [logging.FileHandler(log_file)]
+    handlers = [logging.FileHandler(log_file, encoding='utf-8')]
     if sys.stdout.isatty():
         handlers.append(logging.StreamHandler(sys.stdout))
     logging.basicConfig(
@@ -542,10 +543,16 @@ def open_whatsapp_login(browser_profile_dir: str = None, chrome_executable: str 
 
     config = load_config()
     wa_cfg = config.get("whatsapp_outreach", {})
-    profile_dir = browser_profile_dir or wa_cfg.get("browser_profile_dir", DEFAULT_PROFILE_DIR)
+    profile_dir = platform_utils.resolve_path(
+        browser_profile_dir or wa_cfg.get("browser_profile_dir"),
+        "browser_profile/whatsapp",
+        BASE_DIR
+    )
     os.makedirs(profile_dir, exist_ok=True)
 
-    chrome_bin = chrome_executable or wa_cfg.get("chrome_executable") or config.get("forms", {}).get("chrome_executable") or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    chrome_bin = platform_utils.resolve_chrome_executable(
+        chrome_executable or wa_cfg.get("chrome_executable") or config.get("forms", {}).get("chrome_executable")
+    )
 
     print("\n" + "=" * 65)
     print("   📱 WHATSAPP WEB AUTHENTICATION & LOGIN WIZARD")
@@ -596,7 +603,11 @@ def check_whatsapp_login(browser_profile_dir: str = None) -> bool:
     """
     config = load_config()
     wa_cfg = config.get("whatsapp_outreach", {})
-    profile_dir = browser_profile_dir or wa_cfg.get("browser_profile_dir", DEFAULT_PROFILE_DIR)
+    profile_dir = platform_utils.resolve_path(
+        browser_profile_dir or wa_cfg.get("browser_profile_dir"),
+        "browser_profile/whatsapp",
+        BASE_DIR
+    )
 
     cookies_path = os.path.join(profile_dir, "Default", "Cookies")
     idb_path = os.path.join(profile_dir, "Default", "IndexedDB", "https_web.whatsapp.com_0.indexeddb.leveldb")
@@ -839,8 +850,10 @@ def dispatch_whatsapp_queue(limit: int = None, automated: bool = None,
     min_delay = wa_cfg.get("min_delay_seconds", 90)
     max_delay = wa_cfg.get("max_delay_seconds", 180)
     auto_attach = wa_cfg.get("auto_attach_resume", True)
-    profile_dir = wa_cfg.get("browser_profile_dir", DEFAULT_PROFILE_DIR)
-    chrome_bin = wa_cfg.get("chrome_executable") or config.get("forms", {}).get("chrome_executable") or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    profile_dir = platform_utils.resolve_path(wa_cfg.get("browser_profile_dir"), "browser_profile/whatsapp", BASE_DIR)
+    chrome_bin = platform_utils.resolve_chrome_executable(
+        wa_cfg.get("chrome_executable") or config.get("forms", {}).get("chrome_executable")
+    )
 
     # Business Hours Gate (10:00 AM - 6:30 PM IST)
     if automated and not dry_run and not force:

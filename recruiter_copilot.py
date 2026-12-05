@@ -22,8 +22,9 @@ import recruiter_harvester
 import recruiter_link_applier
 import reply_agent
 import power_utils
+import platform_utils
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 
 

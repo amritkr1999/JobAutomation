@@ -28,7 +28,6 @@ import logging
 import argparse
 import subprocess
 import urllib.parse
-import fcntl
 import io
 from datetime import datetime, timedelta
 
@@ -36,14 +35,14 @@ from PIL import Image
 import pytesseract
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
 
+import platform_utils
 import agent as email_agent
 import naukri_agent
 import optimizer
 
-if os.path.exists('/opt/homebrew/bin/tesseract'):
-    pytesseract.pytesseract.tesseract_cmd = '/opt/homebrew/bin/tesseract'
+platform_utils.configure_pytesseract(pytesseract)
 
-BASE_DIR = os.path.expanduser('~/Documents/JobAutomation')
+BASE_DIR = platform_utils.get_base_dir(__file__)
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
 
 
@@ -283,24 +282,22 @@ def count_connections_last_7_days(ledger):
 def launch_linkedin_browser(playwright, config, force_headed=False):
     """Launch persistent Google Chrome context dedicated to LinkedIn automation."""
     li_cfg = config.get('linkedin', {})
-    profile_dir = os.path.expanduser(
-        li_cfg.get('browser_profile_dir', '~/Documents/JobAutomation/browser_profile/linkedin')
+    profile_dir = platform_utils.resolve_path(
+        li_cfg.get('browser_profile_dir'),
+        'browser_profile/linkedin',
+        BASE_DIR
     )
     os.makedirs(profile_dir, exist_ok=True)
     naukri_agent.cleanup_stale_chrome_locks(profile_dir)
 
-    chrome_exec = li_cfg.get('chrome_executable', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    chrome_exec = platform_utils.resolve_chrome_executable(li_cfg.get('chrome_executable'))
     headless = False if force_headed else bool(li_cfg.get('headless', False))
 
     launch_kwargs = {
         "user_data_dir": profile_dir,
         "headless": headless,
         "viewport": {"width": 1440, "height": 900},
-        "user_agent": (
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/131.0.0.0 Safari/537.36"
-        ),
+        "user_agent": platform_utils.get_browser_user_agent(),
         "args": [
             "--disable-blink-features=AutomationControlled",
             "--disable-infobars",
@@ -311,7 +308,7 @@ def launch_linkedin_browser(playwright, config, force_headed=False):
     if os.environ.get("JOB_AUTO_OFFSCREEN") == "1" or li_cfg.get("offscreen", False):
         launch_kwargs["args"].append("--window-position=-3000,-3000")
 
-    if os.path.exists(chrome_exec):
+    if chrome_exec and os.path.exists(chrome_exec):
         launch_kwargs["executable_path"] = chrome_exec
 
     context = playwright.chromium.launch_persistent_context(**launch_kwargs)
@@ -324,6 +321,15 @@ def launch_linkedin_browser(playwright, config, force_headed=False):
 def is_logged_in_to_linkedin(page):
     """Check whether current LinkedIn page represents an authenticated user session."""
     url = (page.url or "").lower()
+
+    # Check persistent LinkedIn auth cookie (handles SSO popups/redirect lag)
+    try:
+        cookies = page.context.cookies()
+        if any(c.get("name") == "li_at" and c.get("value") and "linkedin.com" in (c.get("domain") or "") for c in cookies):
+            return True
+    except Exception:
+        pass
+
     if "login" in url or "signup" in url or "authwall" in url:
         return False
 
@@ -356,9 +362,18 @@ def ensure_logged_in(page, interactive_wait_seconds=300):
 
     human_delay(2.5, 4.0)
 
-    if is_logged_in_to_linkedin(page):
-        logging.info("[LinkedIn] Active LinkedIn session confirmed!")
-        return True
+    for p in list(page.context.pages):
+        try:
+            if is_logged_in_to_linkedin(p):
+                logging.info("[LinkedIn] Active LinkedIn session confirmed!")
+                return True
+        except Exception:
+            pass
+
+    if interactive_wait_seconds <= 0:
+        logging.error("[LinkedIn] Session expired in headless mode. Run: python3 run_all.py --login-linkedin")
+        notify_macos("LinkedIn Login Expired", "Session expired. Run: python3 run_all.py --login-linkedin", is_urgent=True)
+        return False
 
     msg = "Please log in to your LinkedIn account in the opened Chrome window. Session will be saved automatically."
     logging.warning(f"[LinkedIn] Not logged in yet. {msg}")
@@ -375,11 +390,12 @@ def ensure_logged_in(page, interactive_wait_seconds=300):
     while time.time() - start_time < interactive_wait_seconds:
         time.sleep(3)
         try:
-            if is_logged_in_to_linkedin(page):
-                logging.info("[LinkedIn] Login detected! Saving persistent session.")
-                print("[SUCCESS] LinkedIn login detected and saved to persistent Chrome profile!")
-                human_delay(2.0, 3.5)
-                return True
+            for p in list(page.context.pages):
+                if is_logged_in_to_linkedin(p):
+                    logging.info("[LinkedIn] Login detected! Saving persistent session.")
+                    print("[SUCCESS] LinkedIn login detected and saved to persistent Chrome profile!")
+                    human_delay(2.0, 3.5)
+                    return True
         except Exception:
             pass
 
@@ -849,6 +865,10 @@ def harvest_recruiter_posts(page, config, ledger, logs_dir, max_harvest_override
             logging.info(f"[LinkedIn Harvester] Reached harvest limit ({effective_run_limit}). Stopping.")
             break
 
+        if any(op in query_str.lower() for op in ("site:", "inurl:", "intitle:")):
+            logging.info(f"[LinkedIn Harvester] Skipping Google X-Ray query unsupported by LinkedIn search: '{query_str}'")
+            continue
+
         logging.info(f"[LinkedIn Harvester] Search Query {q_idx+1}/{len(search_queries_to_run)}: '{query_str}'")
         q_stat = query_stats.setdefault("queries", {}).setdefault(query_str, {
             "runs": 0,
@@ -1142,7 +1162,15 @@ def run_linkedin_easy_apply(context, page, config, ledger, logs_dir, max_applies
             tpr_val = 'r604800' if time_filter == 'past-week' else 'r86400'
             search_all = search_cfg.get('search_all_jobs', True)
             al_param = "" if search_all else "f_AL=true&"
-            search_url = f"https://www.linkedin.com/jobs/search/?{al_param}f_TPR={tpr_val}&keywords={q_enc}&location={l_enc}&sortBy=DD"
+            # Pin India geoId=102713980 (and f_WT=2 for Remote) so LinkedIn SDUI doesn't default to US cities
+            loc_lower = loc.strip().lower()
+            if loc_lower == "india":
+                geo_params = "geoId=102713980"
+            elif loc_lower == "remote":
+                geo_params = "geoId=102713980&f_WT=2"
+            else:
+                geo_params = f"location={l_enc}"
+            search_url = f"https://www.linkedin.com/jobs/search-results/?{al_param}f_TPR={tpr_val}&keywords={q_enc}&{geo_params}&sortBy=DD"
 
             try:
                 page.goto(search_url, wait_until="domcontentloaded", timeout=45000)
@@ -1155,8 +1183,9 @@ def run_linkedin_easy_apply(context, page, config, ledger, logs_dir, max_applies
             for _ in range(4):
                 try:
                     page.evaluate("""
-                        const list = document.querySelector('.jobs-search-results-list') 
-                                  || document.querySelector('.scaffold-layout__list') 
+                        const list = document.querySelector('[data-testid="lazy-column"]')
+                                  || document.querySelector('.jobs-search-results-list')
+                                  || document.querySelector('.scaffold-layout__list')
                                   || document.querySelector('div[tabindex="-1"]');
                         if (list) list.scrollBy(0, 750);
                     """)
@@ -1164,8 +1193,9 @@ def run_linkedin_easy_apply(context, page, config, ledger, logs_dir, max_applies
                 except Exception:
                     pass
 
-            # Find job cards in left pane with wait and fallback
+            # Find job cards in left pane (supports both 2026 SDUI lazy-column and legacy selectors)
             card_sel = (
+                "div[data-testid='lazy-column'] > div[data-display-contents='true'], "
                 "li.scaffold-layout__list-item, div.job-card-container, "
                 "div[data-job-id], li.jobs-search-results__list-item, div.base-card, "
                 "div.job-card-list__entity-lockup"
@@ -1177,7 +1207,7 @@ def run_linkedin_easy_apply(context, page, config, ledger, logs_dir, max_applies
             job_cards = page.locator(card_sel).all()
 
             if len(job_cards) == 0:
-                fallback_url = f"https://www.linkedin.com/jobs/search/?keywords={q_enc}&location={l_enc}&sortBy=DD"
+                fallback_url = f"https://www.linkedin.com/jobs/search-results/?keywords={q_enc}&{geo_params}&sortBy=DD"
                 try:
                     page.goto(fallback_url, wait_until="domcontentloaded", timeout=35000)
                     human_delay(2.5, 4.0)
@@ -1198,23 +1228,48 @@ def run_linkedin_easy_apply(context, page, config, ledger, logs_dir, max_applies
                 try:
                     dismiss_linkedin_modal(page)
 
-                    if not card.is_visible(timeout=500):
+                    # Note: SDUI cards use display:contents so the inner role="button" holds the bounding box
+                    click_target = card.locator("div[role='button'], a, button").first
+                    if click_target.count() == 0:
+                        click_target = card
+                    if not click_target.is_visible(timeout=500):
                         continue
 
+                    card_lines = []
+                    try:
+                        raw_card_txt = (card.inner_text(timeout=600) or "").strip()
+                        card_lines = [ln.strip() for ln in raw_card_txt.splitlines() if ln.strip()]
+                    except Exception:
+                        pass
+
                     # Click job card
-                    card.click(timeout=2500)
+                    click_target.click(timeout=2500)
                     human_delay(1.5, 2.5)
 
-                    # Extract details from details pane
+                    # Extract details from legacy pane or SDUI detail pane / card lines
                     title = ""
                     company = ""
-                    title_loc = page.locator(".jobs-unified-top-card__job-title, .job-details-jobs-unified-top-card__job-title, h1").first
+                    title_loc = page.locator(
+                        ".jobs-unified-top-card__job-title, .job-details-jobs-unified-top-card__job-title, "
+                        "h1, main a[href*='/jobs/view/']"
+                    ).first
                     if title_loc.count() > 0:
                         title = (title_loc.inner_text(timeout=400) or "").strip()
 
-                    comp_loc = page.locator(".jobs-unified-top-card__company-name, .job-details-jobs-unified-top-card__company-name, .jobs-unified-top-card__primary-description a").first
+                    comp_loc = page.locator(
+                        ".jobs-unified-top-card__company-name, .job-details-jobs-unified-top-card__company-name, "
+                        ".jobs-unified-top-card__primary-description a, main a[href*='/company/']"
+                    ).first
                     if comp_loc.count() > 0:
                         company = (comp_loc.inner_text(timeout=400) or "").strip()
+
+                    if not title and card_lines:
+                        title = card_lines[0]
+                    if not company and len(card_lines) > 1:
+                        for ln in card_lines[1:]:
+                            if ln != title and "ago" not in ln.lower() and "easy apply" not in ln.lower():
+                                company = ln
+                                break
 
                     job_key = f"{company}_{title}".strip("_")
                     if not job_key:
@@ -1236,7 +1291,11 @@ def run_linkedin_easy_apply(context, page, config, ledger, logs_dir, max_applies
                         continue
 
                     # Check for Easy Apply button
-                    easy_apply_btn = page.locator("button.jobs-apply-button:has-text('Easy Apply'), button:has-text('Easy Apply')").first
+                    easy_apply_btn = page.locator(
+                        "button.jobs-apply-button:has-text('Easy Apply'), "
+                        "button[aria-label*='Easy Apply' i], "
+                        "button:has-text('Easy Apply')"
+                    ).first
                     is_easy_apply = (easy_apply_btn.count() > 0 and easy_apply_btn.is_visible(timeout=1000))
 
                     if is_easy_apply:
@@ -2171,35 +2230,224 @@ def send_linkedin_connection(page, candidate, note, config, conn_ledger, logs_di
     return True
 
 
-def send_direct_linkedin_message(page, profile_url, msg_text):
+def _clean_compose_url(compose_url):
+    """Strip interop=msgOverlay so LinkedIn opens the full reliable compose page directly."""
+    if not compose_url:
+        return ""
+    if compose_url.startswith("/"):
+        compose_url = "https://www.linkedin.com" + compose_url
+    parts = urllib.parse.urlsplit(compose_url)
+    filtered_qs = [(k, v) for k, v in urllib.parse.parse_qsl(parts.query) if k != "interop"]
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path, urllib.parse.urlencode(filtered_qs), parts.fragment))
+
+
+def _normalize_profile_url(url):
+    """Normalize a LinkedIn /in/<slug>/ URL and return (normalized_url, slug)."""
+    if not url or "/in/" not in url:
+        return "", ""
+    base = url.split("?")[0].split("#")[0].rstrip("/")
+    slug = base.split("/in/")[-1].split("/")[0].lower()
+    if not slug:
+        return "", ""
+    return f"https://www.linkedin.com/in/{slug}/", slug
+
+
+def _extract_company_from_headline(headline):
+    """Extract a clean company name from '@ Company' or 'at Company' in a LinkedIn headline."""
+    if not headline:
+        return ""
+    m = re.search(r"(?:@|\bat\b)\s+([^|•·,\n—-]+)", headline, flags=re.IGNORECASE)
+    if not m:
+        return ""
+    company = m.group(1).strip(" .,:;|•·-")
+    # Reject generic phrases that are not company names
+    if company.lower() in ("work", "home", "present", "current", "stealth"):
+        return ""
+    return company[:80]
+
+
+def _classify_existing_connection(headline):
     """
-    Navigate to an accepted 1st-degree connection's profile and send a direct LinkedIn message.
+    Classify an existing 1st-degree connection by headline.
+    Returns 'agency_recruiter', 'hiring_manager', 'referral_lead', or None (skip non-hiring/non-tech).
+    """
+    if not headline or not headline.strip():
+        return None
+    low = headline.lower()
+    disqualifiers = (
+        "student", "looking for job", "looking for opportunity", "seeking opportunity",
+        "open to work", "#opentowork", "unemployed", "fresher", "intern at",
+        "medical", "nurse", "civil engineer", "real estate", "pharmacist", "doctor"
+    )
+    if any(dq in low for dq in disqualifiers):
+        return None
+
+    cat = classify_candidate_category(headline=headline)
+    if cat in ("agency_recruiter", "referral_lead"):
+        return cat
+
+    # classify_candidate_category defaults unknown headlines to hiring_manager; require explicit lead markers
+    explicit_leads = (
+        "engineering manager", "engineering lead", "tech lead", "lead engineer",
+        "director of engineering", "vp of engineering", "head of engineering",
+        "software engineering manager", "development manager", "hiring manager",
+        "cto", "co-founder", "founder", "architect"
+    )
+    if any(lm in low for lm in explicit_leads):
+        return "hiring_manager"
+
+    extra_tech = (
+        "devops", "sre", "cloud", "qa", "test engineer", "automation engineer",
+        "data engineer", "ml engineer", "ai engineer", "product manager", "scrum master"
+    )
+    if any(tm in low for tm in extra_tech):
+        return "referral_lead"
+
+    return None
+
+
+def _format_outreach_message(tmpl, first_name, company, role_name, category):
+    """Format a message template cleanly, avoiding awkward phrasing when company is unknown."""
+    clean_company = (company or "").strip()
+    if clean_company and clean_company.lower() != "your organization":
+        msg = tmpl.replace("{first_name}", first_name).replace("{company}", clean_company).replace("{role}", role_name)
+    else:
+        msg = tmpl.replace("{first_name}", first_name).replace("{role}", role_name)
+        msg = (
+            msg.replace(" at {company}", "")
+            .replace(" on your team at {company}", " on your team")
+            .replace("{company}'s ", "your team's ")
+            .replace("{company}", "your organization")
+        )
+
+    # Prevent peer-engineering phrasing for recruiters
+    if category == "agency_recruiter":
+        for forbidden in ("fellow engineering", "fellow engineer", "fellow backend", "engineering leadership"):
+            if forbidden in msg.lower():
+                return ""
+    return msg
+
+
+def _collect_connections_from_page(page):
+    """
+    Extract visible 1st-degree connections from /mynetwork/invite-connect/connections/.
+    Returns list of dicts: {profile_url, slug, name, headline, compose_url}.
     """
     try:
-        logging.info(f"[LinkedIn Direct Message] Opening profile: {profile_url}")
-        page.goto(profile_url, wait_until="domcontentloaded", timeout=35000)
-        human_delay(2.5, 4.0)
+        raw_items = page.evaluate(
+            """() => {
+                const seen = new Set();
+                const out = [];
+                const anchors = Array.from(document.querySelectorAll(
+                    "[data-view-name='connections-profile'][href*='/in/'], " +
+                    "li.mn-connection-card a[href*='/in/'], " +
+                    "div.mn-connection-card a[href*='/in/'], " +
+                    "main a[href*='/in/']"
+                ));
+                for (const a of anchors) {
+                    const href = a.getAttribute("href") || a.href || "";
+                    if (!href.includes("/in/")) continue;
+                    const text = (a.innerText || "").trim();
+                    if (!text) continue; // skip empty avatar link wrappers
+                    const norm = href.split("?")[0].split("#")[0].replace(/\\/+$/, "");
+                    if (seen.has(norm)) continue;
+                    seen.add(norm);
 
-        # Look for primary 'Message' button
-        msg_btn = page.locator("button.artdeco-button:has-text('Message'), a:has-text('Message'), button[aria-label*='Message']").first
-        if msg_btn.count() == 0 or not msg_btn.is_visible(timeout=3000):
-            logging.warning(f"[LinkedIn Direct Message] Message button not found on {profile_url}.")
-            return False
+                    let composeHref = "";
+                    let container = a.parentElement;
+                    for (let i = 0; i < 4 && container; i++) {
+                        const msgLink = container.querySelector("a[href*='/messaging/compose/']");
+                        if (msgLink) {
+                            composeHref = msgLink.getAttribute("href") || msgLink.href || "";
+                            break;
+                        }
+                        container = container.parentElement;
+                    }
+                    out.push({href: norm, text, composeHref});
+                }
+                return out;
+            }"""
+        )
+    except Exception as e:
+        logging.debug(f"[LinkedIn Connections] JS connection extraction error: {e}")
+        return []
 
-        msg_btn.click(timeout=3000)
-        human_delay(1.5, 2.5)
+    parsed = []
+    for item in raw_items or []:
+        norm_url, slug = _normalize_profile_url(item.get("href", ""))
+        if not norm_url:
+            continue
+        lines = [ln.strip() for ln in (item.get("text") or "").splitlines() if ln.strip()]
+        name = lines[0] if lines else slug.replace("-", " ").title()
+        headline = " ".join(lines[1:]) if len(lines) > 1 else ""
+        parsed.append({
+            "profile_url": norm_url,
+            "slug": slug,
+            "name": name,
+            "headline": headline,
+            "compose_url": _clean_compose_url(item.get("composeHref", "")),
+        })
+    return parsed
 
-        # Wait for the chat box / contenteditable textbox
-        textbox_sel = "div[role='textbox'], div.msg-form__contenteditable, div[contenteditable='true'], div.msg-form__message-texteditor"
+
+def _send_linkedin_message_status(page, profile_url, msg_text, compose_url=None, skip_if_prior_chat=False):
+    """
+    Send a direct LinkedIn message via compose URL (preferred) or profile Message button.
+    Returns 'SENT', 'SKIP_PRIOR_CHAT', or 'FAILED'.
+    """
+    try:
+        if compose_url:
+            target = _clean_compose_url(compose_url)
+            logging.info(f"[LinkedIn Direct Message] Opening direct compose URL for {profile_url}")
+            page.goto(target, wait_until="domcontentloaded", timeout=35000)
+            human_delay(2.5, 4.0)
+        else:
+            logging.info(f"[LinkedIn Direct Message] Opening profile: {profile_url}")
+            page.goto(profile_url, wait_until="domcontentloaded", timeout=35000)
+            human_delay(2.5, 4.0)
+
+            # Prefer explicit compose link inside <main> (avoids 'Message with Premium' and sidebar cards)
+            compose_link = page.locator("main a[href*='/messaging/compose/']:has-text('Message')").first
+            if compose_link.count() > 0 and compose_link.is_visible(timeout=2500):
+                href = compose_link.get_attribute("href") or ""
+                if "/messaging/compose/" in href:
+                    page.goto(_clean_compose_url(href), wait_until="domcontentloaded", timeout=35000)
+                    human_delay(2.5, 4.0)
+                else:
+                    compose_link.click(timeout=3000)
+                    human_delay(1.5, 2.5)
+            else:
+                msg_btn = page.locator(
+                    "main button.artdeco-button:has-text('Message'), "
+                    "main button[aria-label^='Message ']"
+                ).first
+                if msg_btn.count() == 0 or not msg_btn.is_visible(timeout=3000):
+                    logging.warning(f"[LinkedIn Direct Message] Message button not found on {profile_url}.")
+                    return "FAILED"
+                msg_btn.click(timeout=3000)
+                human_delay(1.5, 2.5)
+
+        textbox_sel = (
+            "div.msg-form__contenteditable[role='textbox'], "
+            "div.msg-form__contenteditable[contenteditable='true'], "
+            "div[role='textbox'][contenteditable='true']"
+        )
         try:
-            page.wait_for_selector(textbox_sel, timeout=5000)
+            page.wait_for_selector(textbox_sel, timeout=7000)
         except Exception:
             pass
 
         textbox = page.locator(textbox_sel).first
         if textbox.count() == 0 or not textbox.is_visible(timeout=2000):
             logging.warning(f"[LinkedIn Direct Message] Textbox not found for {profile_url}.")
-            return False
+            return "FAILED"
+
+        if skip_if_prior_chat:
+            human_delay(0.8, 1.3)
+            prior_events = page.locator("li.msg-s-message-list__event, div.msg-s-event-listitem").count()
+            if prior_events > 0:
+                logging.info(f"[LinkedIn Direct Message] Prior chat history ({prior_events} events) exists for {profile_url}; skipping.")
+                return "SKIP_PRIOR_CHAT"
 
         # Fill message text
         textbox.click(timeout=2000)
@@ -2208,7 +2456,7 @@ def send_direct_linkedin_message(page, profile_url, msg_text):
         human_delay(1.0, 1.8)
 
         # Locate Send button
-        send_btn = page.locator("button.msg-form__send-button, button[type='submit']:has-text('Send'), button:has-text('Send')").first
+        send_btn = page.locator("button.msg-form__send-button, button[type='submit']:has-text('Send')").first
         if send_btn.count() == 0 or not send_btn.is_visible(timeout=2000):
             page.keyboard.press("Meta+Enter")
         else:
@@ -2224,10 +2472,17 @@ def send_direct_linkedin_message(page, profile_url, msg_text):
         except Exception:
             pass
 
-        return True
+        return "SENT"
     except Exception as e:
         logging.warning(f"[LinkedIn Direct Message] Error sending message to {profile_url}: {e}")
-        return False
+        return "FAILED"
+
+
+def send_direct_linkedin_message(page, profile_url, msg_text, compose_url=None):
+    """
+    Navigate to an accepted 1st-degree connection's profile and send a direct LinkedIn message.
+    """
+    return _send_linkedin_message_status(page, profile_url, msg_text, compose_url=compose_url) == "SENT"
 
 
 def check_and_message_accepted_connections(context, page, config, conn_ledger, logs_dir):
@@ -2256,28 +2511,52 @@ def check_and_message_accepted_connections(context, page, config, conn_ledger, l
         logging.warning(f"[LinkedIn Connections] Navigation to connections page warning: {e}")
         return 0
 
-    # 2. Scan recent 1st-degree connection cards
+    # 2. Scan recent 1st-degree connection cards (supports 2026 SDUI connections-profile + legacy cards)
     newly_accepted = 0
     try:
-        card_sel = "li.mn-connection-card, div.mn-connection-card, div[data-view-name='connection-card']"
+        card_sel = (
+            "[data-view-name='connections-profile'], "
+            "li.mn-connection-card, div.mn-connection-card, div[data-view-name='connection-card']"
+        )
         cards = page.locator(card_sel).all()
+        if not cards:
+            # Fallback to all /in/ profile links inside main lazy-column
+            cards = page.locator("main a[href*='/in/']").all()
         logging.info(f"[LinkedIn Connections] Found {len(cards)} connection cards on page.")
 
-        for c_idx, card in enumerate(cards[:30]):
+        def _extract_in_slug(u):
+            m = re.search(r'/in/([^/?#]+)', u or "", re.IGNORECASE)
+            return m.group(1).lower().strip("/") if m else ""
+
+        slug_to_key = {}
+        for tracked_url in conns.keys():
+            s = _extract_in_slug(tracked_url)
+            if s:
+                slug_to_key[s] = tracked_url
+
+        for c_idx, card in enumerate(cards[:60]):
             try:
-                link_loc = card.locator("a[href*='/in/']").first
-                if link_loc.count() == 0:
-                    continue
-                href = link_loc.get_attribute("href") or ""
+                href = ""
+                try:
+                    href = card.get_attribute("href") or ""
+                except Exception:
+                    pass
+                if not href or "/in/" not in href:
+                    link_loc = card.locator("a[href*='/in/']").first
+                    if link_loc.count() == 0:
+                        continue
+                    href = link_loc.get_attribute("href") or ""
                 if not href or "/in/" not in href:
                     continue
-                clean_url = href.split("?")[0].rstrip("/") + "/"
 
-                matched_key = None
-                for tracked_url in conns.keys():
-                    if tracked_url in clean_url or clean_url in tracked_url:
-                        matched_key = tracked_url
-                        break
+                slug = _extract_in_slug(href)
+                clean_url = href.split("?")[0].rstrip("/") + "/"
+                matched_key = slug_to_key.get(slug) if slug else None
+                if not matched_key:
+                    for tracked_url in conns.keys():
+                        if tracked_url in clean_url or clean_url in tracked_url:
+                            matched_key = tracked_url
+                            break
 
                 if matched_key:
                     c_info = conns[matched_key]
@@ -2296,24 +2575,79 @@ def check_and_message_accepted_connections(context, page, config, conn_ledger, l
     except Exception as e:
         logging.warning(f"[LinkedIn Connections] Error scanning connections: {e}")
 
-    # 3. Send Post-Acceptance Welcome Message to accepted connections
+    # 2b. Collect visible 1st-degree connections & compose links while still on /connections/
+    fallback_enabled = bool(msg_cfg.get("fallback_to_existing_connections", True))
+    existing_max_per_run = int(msg_cfg.get("existing_connections_max_per_run", max_messages))
+    existing_max_scrolls = int(msg_cfg.get("existing_connections_max_scrolls", 4))
+    skip_prior_chat = bool(msg_cfg.get("skip_if_prior_chat_exists", True))
+
+    tracked_by_slug = {}
+    for tracked_url, tracked_info in conns.items():
+        _, t_slug = _normalize_profile_url(tracked_url)
+        if t_slug:
+            tracked_by_slug[t_slug] = (tracked_url, tracked_info)
+
+    compose_by_slug = {}
+    scanned_existing_by_slug = {}
+
+    def _absorb_page_connections():
+        found_accepts = 0
+        for card in _collect_connections_from_page(page):
+            slug = card["slug"]
+            if card.get("compose_url"):
+                compose_by_slug[slug] = card["compose_url"]
+            tracked = tracked_by_slug.get(slug)
+            if tracked:
+                _, c_info = tracked
+                if c_info.get("status") in ("INVITED", "SENT"):
+                    c_info["status"] = "ACCEPTED"
+                    c_info["accepted_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                    found_accepts += 1
+                    logging.info(f"[LinkedIn Connections] 🎉 Connection accepted by: {c_info.get('name')} ({tracked[0]})")
+                    notify_macos("LinkedIn Connection Accepted", f"{c_info.get('name')} accepted your connection request!")
+                continue
+            if slug not in scanned_existing_by_slug:
+                cat = _classify_existing_connection(card.get("headline", ""))
+                if cat:
+                    card["category"] = cat
+                    scanned_existing_by_slug[slug] = card
+        return found_accepts
+
+    try:
+        extra_accepts = _absorb_page_connections()
+        if fallback_enabled and existing_max_per_run > 0:
+            target_pool = max(max_messages, existing_max_per_run)
+            for _ in range(existing_max_scrolls):
+                if len(scanned_existing_by_slug) >= target_pool:
+                    break
+                page.evaluate("window.scrollBy(0, 1400)")
+                human_delay(1.8, 2.8)
+                extra_accepts += _absorb_page_connections()
+        if extra_accepts > 0:
+            newly_accepted += extra_accepts
+            save_linkedin_connections_ledger(logs_dir, conn_ledger)
+    except Exception as e:
+        logging.debug(f"[LinkedIn Connections] Existing connections harvest warning: {e}")
+
+    # 3. Send Post-Acceptance Welcome Message to newly accepted connections first
     accepted_to_message = [
         (url, info) for url, info in conns.items()
         if info.get("status") == "ACCEPTED" and not info.get("welcome_message_sent")
     ]
 
-    if not accepted_to_message:
-        logging.info("[LinkedIn Connections] No pending welcome messages to send.")
-        return newly_accepted
-
-    logging.info(f"[LinkedIn Connections] Found {len(accepted_to_message)} accepted connections awaiting welcome message (Sending up to {max_messages}).")
     templates = msg_cfg.get("templates", {})
+    existing_templates = msg_cfg.get("existing_templates") or templates
     sent_messages_count = 0
+
+    if accepted_to_message:
+        logging.info(f"[LinkedIn Connections] Found {len(accepted_to_message)} accepted connections awaiting welcome message (Sending up to {max_messages}).")
+    else:
+        logging.info("[LinkedIn Connections] No pending welcome messages for newly accepted connections.")
 
     for profile_url, info in accepted_to_message[:max_messages]:
         name = info.get("name") or "there"
         first_name = name.split()[0] if name else "there"
-        company = info.get("company") or "your organization"
+        company = info.get("company") or ""
         category = info.get("category", "default")
         headline = info.get("headline", "")
         role_name = info.get("role", "software engineering")
@@ -2326,21 +2660,22 @@ def check_and_message_accepted_connections(context, page, config, conn_ledger, l
             category = detected_cat
 
         tmpl = templates.get(category) or templates.get("default") or "Hi {first_name}, thanks for connecting! Looking forward to staying in touch."
-        msg_text = tmpl.replace("{first_name}", first_name).replace("{company}", company).replace("{role}", role_name)
-
-        # Safety assertion: if candidate is a recruiter/TA, ensure msg_text does not contain peer engineer phrases
-        if detected_cat == "agency_recruiter":
-            for forbidden in ("fellow engineering", "fellow engineer", "fellow backend", "engineering leadership"):
-                if forbidden in msg_text.lower():
-                    logging.warning(f"[LinkedIn Welcome] Overriding inappropriate template for recruiter {first_name}")
-                    tmpl = templates.get("agency_recruiter") or templates.get("default")
-                    msg_text = tmpl.replace("{first_name}", first_name).replace("{company}", company).replace("{role}", role_name)
-                    break
+        msg_text = _format_outreach_message(tmpl, first_name, company, role_name, detected_cat)
+        if not msg_text:
+            logging.warning(f"[LinkedIn Welcome] Overriding inappropriate template for recruiter {first_name}")
+            tmpl = templates.get("agency_recruiter") or templates.get("default") or ""
+            msg_text = _format_outreach_message(tmpl, first_name, company, role_name, detected_cat)
 
         logging.info(f"[LinkedIn Welcome] Preparing message for {name} ({profile_url}):\n'{msg_text[:80]}...'")
-
-        success = send_direct_linkedin_message(page, profile_url, msg_text)
-        if success:
+        _, slug = _normalize_profile_url(profile_url)
+        status = _send_linkedin_message_status(
+            page,
+            profile_url,
+            msg_text,
+            compose_url=compose_by_slug.get(slug),
+            skip_if_prior_chat=False,
+        )
+        if status == "SENT":
             sent_messages_count += 1
             now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             info["welcome_message_sent"] = True
@@ -2348,10 +2683,103 @@ def check_and_message_accepted_connections(context, page, config, conn_ledger, l
             info["welcome_message_text"] = msg_text
             save_linkedin_connections_ledger(logs_dir, conn_ledger)
 
-            print(f"\n💬 [LinkedIn Welcome Message Sent] To {name} ({company})\n")
+            print(f"\n💬 [LinkedIn Welcome Message Sent] To {name} ({company or 'connection'})\n")
             logging.info(f"[LinkedIn Welcome] Successfully sent welcome message to {name}")
             notify_macos("LinkedIn Welcome Sent", f"Sent message to {name}")
             human_delay(3.5, 6.0)
+
+    # 4. Fallback: message existing 1st-degree connections when newly accepted quota remains unfilled
+    remaining_budget = max_messages - sent_messages_count
+    existing_cap = min(remaining_budget, existing_max_per_run) if fallback_enabled else 0
+    if existing_cap > 0 and scanned_existing_by_slug:
+        eligible_existing = [
+            cand for slug, cand in scanned_existing_by_slug.items()
+            if slug not in tracked_by_slug
+        ]
+        logging.info(
+            f"[LinkedIn Connections] Existing-connections fallback active: {len(eligible_existing)} eligible "
+            f"unmessaged 1st-degree connections found (sending up to {existing_cap})."
+        )
+        existing_sent = 0
+        consecutive_failures = 0
+
+        for cand in eligible_existing:
+            if existing_sent >= existing_cap:
+                break
+            profile_url = cand["profile_url"]
+            name = cand["name"]
+            first_name = name.split()[0] if name else "there"
+            headline = cand.get("headline", "")
+            category = cand.get("category", "referral_lead")
+            company = _extract_company_from_headline(headline)
+
+            tmpl = (
+                existing_templates.get(category)
+                or existing_templates.get("default")
+                or templates.get(category)
+                or templates.get("default")
+                or "Hi {first_name}, hope you're doing well! Great staying connected here on LinkedIn."
+            )
+            msg_text = _format_outreach_message(tmpl, first_name, company, "software engineering", category)
+            if not msg_text:
+                tmpl = existing_templates.get("agency_recruiter") or existing_templates.get("default") or ""
+                msg_text = _format_outreach_message(tmpl, first_name, company, "software engineering", category)
+
+            logging.info(f"[LinkedIn Existing Outreach] Messaging {name} ({category}, {profile_url})...")
+            status = _send_linkedin_message_status(
+                page,
+                profile_url,
+                msg_text,
+                compose_url=cand.get("compose_url"),
+                skip_if_prior_chat=skip_prior_chat,
+            )
+
+            now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            if status == "SENT":
+                existing_sent += 1
+                sent_messages_count += 1
+                consecutive_failures = 0
+                conns[profile_url] = {
+                    "name": name,
+                    "headline": headline,
+                    "company": company,
+                    "role": "Software Engineer",
+                    "category": category,
+                    "status": "EXISTING_CONNECTED",
+                    "source": "existing_connections_fallback",
+                    "welcome_message_sent": True,
+                    "welcome_message_at": now_str,
+                    "welcome_message_text": msg_text,
+                    "sent_at": now_str,
+                }
+                tracked_by_slug[cand["slug"]] = (profile_url, conns[profile_url])
+                save_linkedin_connections_ledger(logs_dir, conn_ledger)
+
+                print(f"\n💬 [LinkedIn Existing Connection Messaged] To {name} ({company or category})\n")
+                logging.info(f"[LinkedIn Existing Outreach] Successfully sent referral/networking DM to {name}")
+                notify_macos("LinkedIn Referral DM Sent", f"Messaged existing connection {name}")
+                human_delay(4.0, 7.0)
+            elif status == "SKIP_PRIOR_CHAT":
+                consecutive_failures = 0
+                conns[profile_url] = {
+                    "name": name,
+                    "headline": headline,
+                    "company": company,
+                    "role": "Software Engineer",
+                    "category": category,
+                    "status": "EXISTING_CONNECTED",
+                    "source": "existing_connections_fallback",
+                    "welcome_message_sent": False,
+                    "skipped_prior_chat": True,
+                    "checked_at": now_str,
+                }
+                tracked_by_slug[cand["slug"]] = (profile_url, conns[profile_url])
+                save_linkedin_connections_ledger(logs_dir, conn_ledger)
+            else:
+                consecutive_failures += 1
+                if consecutive_failures >= 3:
+                    logging.warning("[LinkedIn Existing Outreach] Stopping fallback after 3 consecutive send failures.")
+                    break
 
     return sent_messages_count
 
@@ -2482,18 +2910,15 @@ def run_linkedin_connection_outreach(context, page, config, ledger, logs_dir, ma
 
 def run_linkedin_pipeline(mode="all", max_applies=None, max_harvest=None, max_connect=None, force_headed=False, interactive_login=True):
     """Main entry point for LinkedIn automation pipeline."""
-    import fcntl
-    lock_path = "/tmp/linkedin_automation_agent.lock"
-    lock_file = open(lock_path, "w")
-    try:
-        fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except (BlockingIOError, IOError):
+    lock_path = platform_utils.get_lock_path("linkedin_automation_agent.lock")
+    lock_file = platform_utils.acquire_nonblocking_lock(lock_path)
+    if lock_file is None:
         print("Another LinkedIn Automation instance is already running. Skipping concurrent execution.")
         return False
 
     config = email_agent.load_config()
     paths = config.get('paths', {})
-    logs_dir = os.path.expanduser(paths.get('logs', '~/Documents/JobAutomation/logs'))
+    logs_dir = platform_utils.resolve_path(paths.get('logs'), 'logs', BASE_DIR)
     email_agent.setup_logging(logs_dir)
 
     li_cfg = config.get('linkedin', {})
@@ -2506,14 +2931,19 @@ def run_linkedin_pipeline(mode="all", max_applies=None, max_harvest=None, max_co
         ledger["last_daily_auto_run_date"] = datetime.now().strftime("%Y-%m-%d")
         save_linkedin_ledger(logs_dir, ledger)
 
+    is_headed = force_headed or (mode == "login")
+    is_headless = False if is_headed else bool(li_cfg.get('headless', False))
+
     with sync_playwright() as p:
-        context = launch_linkedin_browser(p, config, force_headed=force_headed or (mode == "login"))
+        context = launch_linkedin_browser(p, config, force_headed=is_headed)
         try:
             page = context.pages[0] if context.pages else context.new_page()
 
-            wait_secs = 300 if (interactive_login or mode == "login") else 15
+            wait_secs = 0 if is_headless else (300 if (interactive_login or mode == "login") else 15)
             if not ensure_logged_in(page, interactive_wait_seconds=wait_secs):
-                logging.error("[LinkedIn] Cannot proceed without an authenticated LinkedIn session. Run: python3 linkedin_agent.py --mode login")
+                ledger["login_verified"] = False
+                save_linkedin_ledger(logs_dir, ledger)
+                logging.error("[LinkedIn] Cannot proceed without an authenticated LinkedIn session. Run: python3 run_all.py --login-linkedin")
                 return False
 
             ledger["login_verified"] = True
@@ -2560,8 +2990,7 @@ def run_linkedin_pipeline(mode="all", max_applies=None, max_harvest=None, max_co
             except Exception:
                 pass
             try:
-                fcntl.flock(lock_file, fcntl.LOCK_UN)
-                lock_file.close()
+                platform_utils.release_lock(lock_file)
             except Exception:
                 pass
 
@@ -2632,7 +3061,7 @@ if __name__ == "__main__":
                 if co_clean and co_clean not in existing_cos:
                     existing_cos.append(co_clean)
                     added_c.append(co_clean)
-            config_path = os.path.join(os.path.expanduser('~/Documents/JobAutomation'), 'config.json')
+            config_path = os.path.join(BASE_DIR, 'config.json')
             with open(config_path, 'w', encoding='utf-8') as f:
                 json.dump(cfg, f, indent=2)
             print(f"✅ Added {len(added_c)} target hiring company(s): {', '.join(added_c)}")
@@ -2645,13 +3074,13 @@ if __name__ == "__main__":
                 if ag_clean and ag_clean not in existing_ag:
                     existing_ag.append(ag_clean)
                     added_a.append(ag_clean)
-            config_path = os.path.join(os.path.expanduser('~/Documents/JobAutomation'), 'config.json')
+            config_path = os.path.join(BASE_DIR, 'config.json')
             with open(config_path, 'w', encoding='utf-8') as f:
                 json.dump(cfg, f, indent=2)
             print(f"✅ Added {len(added_a)} target recruitment agency(s): {', '.join(added_a)}")
 
         if args.list_targets:
-            logs_d = os.path.expanduser(cfg.get('paths', {}).get('logs', '~/Documents/JobAutomation/logs'))
+            logs_d = platform_utils.resolve_path(cfg.get('paths', {}).get('logs'), 'logs', BASE_DIR)
             cos = get_target_hiring_companies(cfg, logs_d, limit=25)
             ags = get_target_recruitment_agencies(cfg, limit=15)
             print("\n=======================================================")
