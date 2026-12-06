@@ -318,15 +318,16 @@ def extract_company_and_role(subject: str, body: str, sender_email: str, existin
                 if len(domain_name) > 2:
                     company = domain_name.replace('-', ' ').replace('_', ' ').title()
 
-    # Extract role from Subject (e.g. "Opening for Java Developer", "Senior Backend Engineer at X")
-    if not role or role in ("Candidate", "Software Engineer", ""):
+    ident_rh = platform_utils.get_candidate_identity()
+    # Extract role from Subject (e.g. "Opening for Operations Executive", "Senior Financial Analyst at X")
+    if not role or role in ("Candidate", "Software Engineer", "Working Professional", ""):
         match_role = re.search(r'(?i)(?:role|position|opening|hiring\s+for|job\s+opportunity)\s*[:\-]?\s*([A-Za-z0-9\s\+\#\/\.\-]{3,40})', subject)
         if match_role:
             role = match_role.group(1).strip()
         else:
-            role = "Full Stack / Java Developer"
+            role = ident_rh["default_role"]
 
-    return company or "Hiring Company", role or "Full Stack Developer"
+    return company or "Hiring Company", role or ident_rh["default_role"]
 
 
 def harvest_and_purge_bounced_emails(mail, since_date: str, sender_email: str) -> dict:
@@ -627,12 +628,13 @@ def harvest_recruiter_emails(lookback_days: int = 14, max_emails: int = 50) -> d
                     full_context = (subject + " " + body_text).lower()
                     if "zomato" in full_context or "eternal" in full_context:
                         hunt_co = "Zomato"
+                    ident_rh2 = platform_utils.get_candidate_identity()
                     intent_miner.queue_lead_for_hunt(
                         company_name=hunt_co,
-                        role=role or "Software Engineer",
+                        role=role or ident_rh2["default_role"],
                         recruiter_hint="",
                         target_type="REFERRAL_HUNT",
-                        primary_tech=["Java 21", "Spring Boot 3", "Microservices", "React 19"],
+                        primary_tech=ident_rh2["skills_list"][:4],
                         source="email_referral_policy",
                         notes=f"Referral notice from {from_email}: {body_text[:200]}",
                         logs_dir=LOGS_DIR

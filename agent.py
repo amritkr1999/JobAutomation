@@ -568,9 +568,10 @@ def extract_recruiter_first_name(raw_recruiter_name="", recipient_email="", comp
     return ""
 
 
-def clean_key_requirements(raw_reqs):
-    """Filter out HR/administrative terms (like Current CTC, Notice Period, Location) from technical requirements."""
-    default_skills = ["Java 21", "Spring Boot", "Microservices", "React", "PostgreSQL", "AWS"]
+def clean_key_requirements(raw_reqs, config=None):
+    """Filter out HR/administrative terms (CTC, Notice Period, Location) while keeping domain skills of any industry."""
+    ident = platform_utils.get_candidate_identity(config)
+    default_skills = list(ident.get("skills_list") or [])[:6] or ["Communication", "Operations", "Reporting", "Problem Solving"]
     if not isinstance(raw_reqs, list):
         return default_skills[:4]
 
@@ -594,22 +595,24 @@ def clean_key_requirements(raw_reqs):
 
 
 def parse_jd_with_ollama(config, jd_text):
+    ident = platform_utils.get_candidate_identity(config)
+    default_role = ident["default_role"]
     prompt = f"""
 Analyze the following Job Description (JD) text and extract key information in valid JSON format.
 
 IMPORTANT RULES:
 1. If multiple job posts or profile headers appear in the text, focus ONLY on the job post that contains the application email address.
-2. DO NOT use a LinkedIn poster's personal headline (e.g. "Quality Analyst at Thoughtworks") or sidebar ads as "company_name".
+2. DO NOT use a poster's personal profile tagline or sidebar ads as "company_name".
 3. If the hiring company name is not explicitly mentioned in the job post, infer it from the corporate email domain, or return "" if the email uses gmail.com/yahoo.com/outlook.com. NEVER return "Hiring Company (not specified)" or "Unknown".
-4. "key_requirements" MUST ONLY contain technical skills, programming languages, frameworks, databases, or cloud technologies (e.g. "Java", "Spring Boot", "Microservices", "React", "AWS"). NEVER include HR terms like "Current CTC", "Expected CTC", "Notice Period", "Location", or "Experience".
+4. "key_requirements" MUST contain the top 4 core professional skills, domain tools, certifications, or technologies requested for the role (e.g. "Financial Modeling", "SAP", "Advanced Excel", "Operations Management", "CRM", "SQL", or "Java", "AWS"). NEVER include HR terms like "Current CTC", "Expected CTC", "Notice Period", "Location", or "Experience".
 
 Return ONLY a single valid JSON object with the following fields:
 - "company_name": String name of the company hiring (or "" if not specified)
-- "job_title": String singular title of the role (e.g. "Java Full Stack Developer")
+- "job_title": String singular title of the role (e.g. "{default_role}")
 - "recipient_email": String email address to submit the application to (or "" if not found)
 - "recruiter_name": String first name of the recruiter/poster if mentioned in the post (or "" if not mentioned)
 - "subject_line_hint": String required email subject line if the post explicitly specifies one (or "" if not specified)
-- "key_requirements": Array of top 4 technical skills/technologies requested
+- "key_requirements": Array of top 4 domain/role skills or tools requested
 - "summary": A brief 1-2 sentence summary of what the job entails
 
 Job Description:
@@ -638,8 +641,8 @@ JSON output:
     parsed['recipient_emails'] = valid_emails
     parsed['recipient_email'] = primary_email
     parsed['company_name'] = resolve_company_name(parsed.get('company_name'), primary_email, jd_text)
-    parsed['job_title'] = clean_job_title(sanitize_str(parsed.get('job_title'), 'Full Stack Developer'))
-    parsed['key_requirements'] = clean_key_requirements(parsed.get('key_requirements'))
+    parsed['job_title'] = clean_job_title(sanitize_str(parsed.get('job_title'), default_role), default_role=default_role)
+    parsed['key_requirements'] = clean_key_requirements(parsed.get('key_requirements'), config=config)
     raw_recruiter = sanitize_str(parsed.get('recruiter_name'), '')
     parsed['raw_recruiter_name'] = raw_recruiter
     parsed['recruiter_name'] = extract_recruiter_first_name(raw_recruiter, primary_email, company_name=parsed['company_name'])
@@ -712,9 +715,12 @@ def validate_and_refine_llm_text(config, text, text_type, jd_info, fallback_text
             return False, "Contains forbidden meta/HR phrase or inverted metric"
         if 'innoforge' in low and (jd_info.get('company_name') or '').lower() != 'innoforge':
             return False, "Contains sidebar ad hallucination (InnoForge)"
-        tech_terms = ['java', 'spring', 'react', 'python', 'aws', 'postgres', 'microservices', 'api', 'sql', 'docker', 'kafka']
-        if not any(t in low for t in tech_terms):
-            return False, "Missing core technical keywords"
+        ident_inner = platform_utils.get_candidate_identity(config)
+        expected_terms = [str(k).lower() for k in (jd_info.get('key_requirements') or []) if k]
+        expected_terms.extend([str(s).lower() for s in (ident_inner.get('skills_list') or [])[:6] if s])
+        domain_tokens = [tok for term in expected_terms for tok in re.findall(r'[a-z0-9]{2,}', term)]
+        if domain_tokens and not any(t in low for t in domain_tokens):
+            return False, "Missing role-relevant skills or domain keywords"
         return True, "OK"
 
     ok, reason = _passes_rubric(cleaned)
@@ -723,16 +729,18 @@ def validate_and_refine_llm_text(config, text, text_type, jd_info, fallback_text
 
     logging.info(f"[Quality Gate] Regenerating {text_type} ({reason})...")
     ident = platform_utils.get_candidate_identity(config)
+    role_desc = ident['default_role']
+    if ident['highest_degree']:
+        role_desc = f"{role_desc}, {ident['highest_degree']}"
     repair_prompt = f"""
-Rewrite the following {text_type} for {ident['full_name']} (Software Engineer, {ident['total_experience']} in {ident['tech_stack']}).
+Rewrite the following {text_type} for {ident['full_name']} ({role_desc}, {ident['total_experience']} in {ident['core_skills']}).
 Target Role: {jd_info.get('job_title')}
-Target Technical Skills: {', '.join(jd_info.get('key_requirements', []))}
+Target Key Requirements: {', '.join(jd_info.get('key_requirements', []))}
 
 STRICT REQUIREMENTS:
 - 2 to 3 concise, high-impact sentences (80 to 450 characters total).
-- Include concrete metrics (e.g. 35% faster server response times, 40% lower DB query latency, or 65% improved query performance).
-- Say "improving query performance" or "reducing query latency", NEVER "reducing query speeds".
-- Mention ONLY technical skills and engineering achievements. NEVER mention CTC, salary, or notice period.
+- Include concrete, authentic outcomes aligned with the candidate's experience and requirements.
+- Focus ONLY on role-relevant skills and achievements. NEVER mention CTC, salary, or notice period.
 - Output ONLY the final text with no preamble or quotes.
 """
     repaired = clean_llm_text(query_ollama(config, repair_prompt))
@@ -752,34 +760,38 @@ def generate_tailored_paragraph(config, jd_info, jd_text):
             for idx, ex in enumerate(examples, 1):
                 if ex.get('alignment_paragraph'):
                     formatted_ex.append(
-                        f"Example {idx} (Role: {ex.get('job_title')}, Tech: {', '.join(ex.get('key_requirements', []))}):\n{ex.get('alignment_paragraph')}"
+                        f"Example {idx} (Role: {ex.get('job_title')}, Skills: {', '.join(ex.get('key_requirements', []))}):\n{ex.get('alignment_paragraph')}"
                     )
             if formatted_ex:
                 few_shot_block = "\nHigh-Performing Reference Examples:\n" + "\n\n".join(formatted_ex) + "\n"
 
     ident = platform_utils.get_candidate_identity(config)
+    highlights = platform_utils.get_master_highlights(max_items=2, config_or_profile=profile)
+    achievements_str = "; ".join(highlights) if highlights else f"Delivered measurable impact in {ident['core_skills']}."
+    reqs_preview = ", ".join((jd_info.get('key_requirements') or ident['skills_list'])[:3])
+
     prompt = f"""
-Candidate: {ident['full_name']} (Software Engineer, {ident['total_experience']} experience).
-Core Tech: {ident['tech_stack']}.
-Key Achievements: Reduced server response times by 35% & DB query latency by 40%, built scalable enterprise platforms and high-throughput microservices.
+Candidate: {ident['full_name']} ({ident['default_role']}, {ident['total_experience']} experience{', ' + ident['highest_degree'] if ident['highest_degree'] else ''}).
+Core Skills: {ident['core_skills']}.
+Key Achievements: {achievements_str}
 {few_shot_block}
 Target Job:
 Company: {company_display}
 Role: {jd_info.get('job_title')}
-Technical Requirements: {', '.join(jd_info.get('key_requirements', []))}
+Key Requirements: {', '.join(jd_info.get('key_requirements', []))}
 
 Write 1 single concise, confident 2-3 sentence alignment paragraph written in the first person ("I").
 STRICT RULES:
-- Focus strictly on technical skills and quantified engineering achievements (e.g., 35% response time reduction, 40% latency reduction). NEVER mention CTC, salary, or notice period.
+- Focus strictly on role-relevant skills and quantified achievements matching this candidate's actual domain. NEVER invent software skills if the candidate is in a business/finance/operations role, and NEVER mention CTC, salary, or notice period.
 - DO NOT wrap the paragraph in quotes.
 - DO NOT include conversational preamble or postscripts.
 - Return ONLY the paragraph text itself.
 """
     alignment_text = query_ollama(config, prompt)
+    top_highlight = highlights[0] if highlights else f"delivered measurable operational and business results across {ident['core_skills']}"
     fallback_alignment = (
-        f"In my recent engineering roles at Tech Solutions Inc. and Global Software Systems, I architected production Spring Boot 3 microservices, "
-        f"React 19 interfaces, and high-volume PostgreSQL databases—reducing server response times by 35% and query execution latency by 40%. "
-        f"My hands-on experience with {', '.join(jd_info.get('key_requirements', ['Java 21', 'Spring Boot', 'AWS'])[:3])} positions me to add immediate technical value to {company_display}."
+        f"In my recent role as {ident['default_role']} at {ident['current_company']}, I {top_highlight[0].lower() + top_highlight[1:] if top_highlight and not ident['is_tech'] else 'focused on delivering high-impact outcomes: ' + top_highlight} "
+        f"My hands-on experience in {reqs_preview} positions me to add immediate value to {company_display}."
     )
     return validate_and_refine_llm_text(config, alignment_text, "cover letter alignment paragraph", jd_info, fallback_alignment)
 
@@ -931,22 +943,20 @@ def generate_tailored_resume_summary(config, jd_info, jd_text):
 
     ident = platform_utils.get_candidate_identity(config)
     prompt = f"""
-Candidate: {ident['full_name']} (Software Engineer, {ident['total_experience']} experience).
-Core Tech: {ident['tech_stack']}.
-Key Metrics: Reduced server response times by 35%, reduced DB query latency by 40%, and improved database query performance by 65%.
+Candidate: {ident['full_name']} ({ident['default_role']}, {ident['total_experience']} experience{', ' + ident['highest_degree'] if ident['highest_degree'] else ''}).
+Core Competencies: {ident['core_skills']}.
 {few_shot_block}
 Target Job Info:
 Role: {jd_info.get('job_title')}
-Key Technical Requirements: {', '.join(jd_info.get('key_requirements', []))}
+Key Requirements: {', '.join(jd_info.get('key_requirements', []))}
 
-Write a 2-3 sentence tailored Professional Summary for the candidate's resume that directly aligns their technical expertise and quantified achievements with these requirements.
+Write a 2-3 sentence tailored Professional Summary for the candidate's resume that directly aligns their background and quantified achievements with these requirements.
 STRICT RULES:
-- Focus strictly on software engineering, architecture, and technical skills. NEVER mention CTC, salary, notice period, or the target company's name in the resume summary.
-- Say "improving query performance" or "reducing query latency", NEVER "reducing query speeds".
+- Stay faithful to the candidate's actual domain and role ({ident['default_role']}). NEVER mention CTC, salary, notice period, or the target company's name in the resume summary.
 - DO NOT include any conversational phrase like 'Here is a summary'. Output ONLY the summary text directly.
 """
     summary = query_ollama(config, prompt)
-    return validate_and_refine_llm_text(config, summary, "resume professional summary", jd_info, fallback_summary)
+    return validate_and_refine_llm_text(config, summary, "resume professional summary", jd_info, ident["summary_pitch"])
 
 def extract_json_dict(text):
     if not text:
@@ -1152,11 +1162,12 @@ def select_tailored_experience_bullets(jd_info):
     return _rank(exp1_pool), _rank(exp2_pool)
 
 
-def build_adaptive_subtitle(jd_info):
+def build_adaptive_subtitle(jd_info, config=None):
     from resume_engine import build_adaptive_subtitle as _build_sub
-    role = clean_job_title(jd_info.get('job_title', 'Full Stack Developer'))
+    ident = platform_utils.get_candidate_identity(config)
+    role = clean_job_title(jd_info.get('job_title', ident['default_role']), default_role=ident['default_role'])
     reqs = jd_info.get('key_requirements', [])
-    return _build_sub(role, reqs[:3] if isinstance(reqs, list) else None)
+    return _build_sub(role, reqs[:3] if isinstance(reqs, list) else None, config=config)
 
 
 def create_tailored_pdf_resume(output_path, profile, jd_info, jd_text=""):
@@ -1251,42 +1262,46 @@ def create_tailored_pdf_cover_letter(output_path, profile, jd_info, alignment_pa
 
     salutation = f"Dear {recruiter_name}," if recruiter_name else "Dear Hiring Manager,"
 
-    # Select dynamic project highlight based on JD requirements
+    # Select dynamic accomplishment highlight from master_resume.json / JD requirements
     ident = platform_utils.get_candidate_identity(profile)
     curr_company = ident['current_company']
-    reqs_lower = " ".join(jd_info.get('key_requirements', [])).lower()
-    if any(k in reqs_lower for k in ['python', 'fastapi', 'ai', 'llm']):
-        project_highlight = (
-            f"In addition to my enterprise work at {curr_company}, I architected scalable backend services and asynchronous Python FastAPI AI pipelines, "
-            "improving database query performance by 65%."
-        )
-    elif any(k in reqs_lower for k in ['react', 'frontend', 'full stack', 'fullstack', 'aws']):
-        project_highlight = (
-            f"In my recent role at {curr_company}, I delivered full-stack cloud platforms built with Spring Boot 3, "
-            "React 19, TypeScript, PostgreSQL, and AWS (EC2, RDS, S3), cutting API response times by 35% and query latency by 40%."
-        )
+    highlights = platform_utils.get_master_highlights(max_items=2, config_or_profile=profile)
+    reqs_list = jd_info.get('key_requirements') or ident['skills_list'][:4]
+    reqs_str = ", ".join(reqs_list[:4])
+    if highlights:
+        project_highlight = f"In my recent role as {ident['default_role']} at {curr_company}, {highlights[0][0].lower() + highlights[0][1:] if len(highlights[0]) > 1 else highlights[0]}"
     else:
         project_highlight = (
-            f"In my recent engineering role at {curr_company}, I specialized in architecting high-throughput microservices, "
-            "RESTful APIs, and relational database schemas (PostgreSQL, MySQL), reducing server response times by 35% and query latency by 40%."
+            f"In my recent role at {curr_company}, I delivered measurable results across {reqs_str}, "
+            f"driving process quality, timely execution, and stakeholder satisfaction."
         )
 
     email_addr = ident['email']
-    linkedin_url = ident['linkedin'] or 'https://linkedin.com/in/yourprofile'
-    github_url = ident['github'] or 'https://github.com/yourusername'
+    linkedin_url = ident['linkedin']
+    github_url = ident['github']
+    portfolio_url = ident.get('portfolio', '')
 
     story = []
     story.append(Paragraph(ident["full_name"].upper(), name_style))
     story.append(Spacer(1, 2))
-    story.append(Paragraph(build_adaptive_subtitle(jd_info), subtitle_style))
-    story.append(Paragraph(
-        f"Mobile: {ident['phone']} | Email: <a href=\"mailto:{email_addr}\" color=\"#1A2B4C\">{email_addr}</a> | Notice Period: {ident['notice_period']}",
-        contact_style
-    ))
-    story.append(Paragraph(
-        f"LinkedIn: <a href=\"{linkedin_url}\" color=\"#1A2B4C\">{linkedin_url}</a> | GitHub: <a href=\"{github_url}\" color=\"#1A2B4C\">{github_url}</a>",
-        subtitle_style
-    ))
+    story.append(Paragraph(build_adaptive_subtitle(jd_info, config=profile), subtitle_style))
+    contact_bits = []
+    if ident['phone']:
+        contact_bits.append(f"Mobile: {ident['phone']}")
+    if email_addr:
+        contact_bits.append(f'Email: <a href="mailto:{email_addr}" color="#1A2B4C">{email_addr}</a>')
+    contact_bits.append(f"Notice Period: {ident['notice_period']}")
+    story.append(Paragraph(" | ".join(contact_bits), contact_style))
+
+    link_fragments = []
+    if linkedin_url:
+        link_fragments.append(f'LinkedIn: <a href="{linkedin_url}" color="#1A2B4C">{linkedin_url}</a>')
+    if github_url:
+        link_fragments.append(f'GitHub: <a href="{github_url}" color="#1A2B4C">{github_url}</a>')
+    if portfolio_url:
+        link_fragments.append(f'Portfolio: <a href="{portfolio_url}" color="#1A2B4C">{portfolio_url}</a>')
+    if link_fragments:
+        story.append(Paragraph(" | ".join(link_fragments), subtitle_style))
     story.append(Spacer(1, 6))
     story.append(HRFlowable(width="100%", thickness=1.2, color=colors.HexColor('#1A2B4C'), spaceAfter=10, spaceBefore=0))
 
@@ -1296,8 +1311,8 @@ def create_tailored_pdf_cover_letter(output_path, profile, jd_info, alignment_pa
     story.append(Paragraph(salutation, body_style))
 
     story.append(Paragraph(
-        f"{opening_sentence} With {ident['total_experience']} of professional experience building scalable enterprise web applications, "
-        f"high-throughput backend microservices, and modern frontends using {ident['tech_stack']}, I am confident in my ability to hit the ground running and add immediate value to your engineering team.",
+        f"{opening_sentence} With {ident['total_experience']} of experience as a {ident['default_role']} skilled in {ident['core_skills']}, "
+        f"I am confident in my ability to step in quickly and add immediate value to your team.",
         body_style
     ))
     story.append(Paragraph(project_highlight, body_style))
@@ -1306,20 +1321,26 @@ def create_tailored_pdf_cover_letter(output_path, profile, jd_info, alignment_pa
     story.append(Paragraph(safe_alignment, body_style))
 
     story.append(Paragraph(
-        f"As an immediate/short-notice joiner (Notice Period: {ident['notice_period']}), I am eager to contribute to {org_possessive} "
-        f"engineering initiatives and solve complex scaling challenges. I have attached my tailored resume for your review. Thank you for your time and consideration.",
+        f"With a short notice period ({ident['notice_period']}), I am eager to contribute to {org_possessive} "
+        f"goals and execute high-priority deliverables. I have attached my tailored resume for your review. Thank you for your time and consideration.",
         body_style
     ))
 
+    sig_lines = [
+        f"Sincerely,<br/><br/><b>{ident['full_name']}</b>",
+    ]
+    if ident['phone']:
+        sig_lines.append(f"Phone: {ident['phone']}")
+    if email_addr:
+        sig_lines.append(f'Email: <a href="mailto:{email_addr}" color="#1A2B4C">{email_addr}</a>')
+    if linkedin_url:
+        sig_lines.append(f'LinkedIn: <a href="{linkedin_url}" color="#1A2B4C">{linkedin_url}</a>')
+    if github_url:
+        sig_lines.append(f'GitHub: <a href="{github_url}" color="#1A2B4C">{github_url}</a>')
+    if portfolio_url:
+        sig_lines.append(f'Portfolio: <a href="{portfolio_url}" color="#1A2B4C">{portfolio_url}</a>')
     story.append(Spacer(1, 4))
-    story.append(Paragraph(
-        f"Sincerely,<br/><br/><b>{ident['full_name']}</b><br/>"
-        f"Phone: {ident['phone']}<br/>"
-        f"Email: <a href=\"mailto:{email_addr}\" color=\"#1A2B4C\">{email_addr}</a><br/>"
-        f"LinkedIn: <a href=\"{linkedin_url}\" color=\"#1A2B4C\">{linkedin_url}</a><br/>"
-        f"GitHub: <a href=\"{github_url}\" color=\"#1A2B4C\">{github_url}</a>",
-        body_style
-    ))
+    story.append(Paragraph("<br/>".join(sig_lines), body_style))
 
     doc.build(story)
 
@@ -1351,9 +1372,11 @@ def clean_llm_text(text):
     return cleaned
 
 
-def clean_job_title(title):
+def clean_job_title(title, default_role=None):
+    if not default_role:
+        default_role = platform_utils.get_candidate_identity().get("default_role", "Working Professional")
     if not title:
-        return "Full Stack Developer"
+        return default_role
     title_clean = title.strip()
     title_clean = re.sub(r'\s*\([^)]*\)', '', title_clean).strip()
     title_clean = re.sub(r'\bDevelopers\b', 'Developer', title_clean, flags=re.IGNORECASE)
@@ -1361,13 +1384,8 @@ def clean_job_title(title):
     title_clean = re.sub(r'\bArchitects\b', 'Architect', title_clean, flags=re.IGNORECASE)
     if not title_clean or len(title_clean) > 45 or "multiple" in title_clean.lower() or "position" in title_clean.lower():
         if "lead" in title_clean.lower():
-            return "Lead Full Stack Developer"
-        elif "backend" in title_clean.lower():
-            return "Backend Java Developer"
-        elif "frontend" in title_clean.lower():
-            return "Frontend React Developer"
-        else:
-            return "Full Stack Developer"
+            return f"Lead {default_role}" if "lead" not in default_role.lower() else default_role
+        return default_role
     return title_clean
 
 
@@ -1590,26 +1608,34 @@ def compose_formal_email_body(profile, company_name, job_title, alignment_para, 
     else:
         greeting = "Dear Hiring Team,"
 
-    closing_org = f"{raw_company}'s engineering goals" if has_company else "your team's engineering goals"
-    reqs = jd_info.get('key_requirements') or ["Java 21", "Spring Boot 3", "Microservices", "React 19", "AWS"]
-    skills_line = ", ".join(reqs[:4])
     ident = platform_utils.get_candidate_identity(profile)
+    closing_org = f"{raw_company}'s goals" if has_company else "your team's goals"
+    reqs = jd_info.get('key_requirements') or ident['skills_list'][:4]
+    skills_line = ", ".join(reqs[:4])
     notice = ident['notice_period']
-    phone = ident['phone']
     email_addr = ident['email']
-    linkedin = ident['linkedin'] or 'https://linkedin.com/in/yourprofile'
-    github = ident['github'] or 'https://github.com/yourusername'
     full_name = ident['full_name']
+    role_label = ident['default_role']
+    exp_text = ident['total_experience']
+    comp_text = ident['current_company']
+    core_skills = ident['core_skills']
+    highlights = platform_utils.get_master_highlights(max_items=2, config_or_profile=profile)
+    highlight_1 = highlights[0] if highlights else f"Delivered high-accuracy execution and measurable impact across {core_skills}."
+    highlight_2 = highlights[1] if len(highlights) > 1 else f"Core strengths: {core_skills}."
+    sig_block = platform_utils.format_contact_block(ident, include_role=True)
+    compact_contact = " | ".join(p for p in [
+        f"Mobile: {ident['phone']}" if ident['phone'] else "",
+        f"Email: {email_addr}" if email_addr else "",
+    ] if p)
+    social_line = platform_utils.format_social_links(ident)
 
     if variant_id == "variant_b":
-        exp_text = ident['total_experience']
-        comp_text = ident['current_company']
         body = f"""{greeting}
 
-I am applying for the {job_title} position. Over the past {exp_text} as a Full Stack Developer at {comp_text}, I have delivered production platforms with measurable engineering impact:
-• Reduced API response times by 35% and PostgreSQL query latency by 40% across millions of records.
-• Architected Spring Boot 3 microservices, React 19 frontends, Python FastAPI pipelines, and AWS (EC2, S3, RDS) deployments.
-• Core Match for Role: {skills_line} | Experience: 3+ Years | Notice Period: {notice} (Immediate Joiner).
+I am applying for the {job_title} position. Over the past {exp_text} as a {role_label} at {comp_text}, I have delivered measurable business outcomes:
+• {highlight_1}
+• {highlight_2}
+• Core Match for Role: {skills_line} | Experience: {exp_text} | Notice Period: {notice}.
 
 {clean_alignment}
 
@@ -1617,29 +1643,23 @@ Please find my tailored resume and cover letter attached. I would welcome a quic
 
 Best regards,
 
-{full_name}
-Full Stack Developer
-Mobile: {phone}
-Email: {email_addr}
-LinkedIn: {linkedin}
-GitHub: {github}"""
+{sig_block}"""
     elif variant_id == "variant_c":
+        c_footer = "\n".join(p for p in [full_name, compact_contact, social_line] if p)
         body = f"""{greeting}
 
 I am reaching out regarding the {job_title} opening. {clean_alignment}
 
 Quick Profile Snapshot:
-• Experience: 3+ Years (Java 21, Spring Boot 3, Microservices, React 19, PostgreSQL, AWS)
+• Experience: {exp_text} ({core_skills})
 • Key Focus: {skills_line}
-• Availability: Immediate / {notice} Notice Period
+• Availability: {notice} Notice Period
 
 My tailored resume and cover letter are attached for your consideration. Looking forward to connecting.
 
 Best regards,
 
-{full_name}
-Mobile: {phone} | Email: {email_addr}
-LinkedIn: {linkedin} | GitHub: {github}"""
+{c_footer}"""
     else:
         body = f"""{greeting}
 
@@ -1648,21 +1668,16 @@ I am writing to express my strong interest in the {job_title} position{" at " + 
 {clean_alignment}
 
 Quick Profile Snapshot:
-• Total Experience: 3+ Years (Full Stack & Backend Engineering)
-• Core Stack: {skills_line}, Java 21, Spring Boot 3, React 19, PostgreSQL, AWS
-• Key Impact: 35% faster server response times & 40% lower DB query latency
-• Notice Period: {notice} (Immediate Joiner)
+• Total Experience: {exp_text} ({role_label})
+• Core Skills: {skills_line} ({core_skills})
+• Key Highlight: {highlight_1}
+• Notice Period: {notice}
 
-I have attached both my tailored resume and cover letter for your review. Thank you for your time and consideration, and I look forward to discussing how my technical background aligns with {closing_org}.
+I have attached both my tailored resume and cover letter for your review. Thank you for your time and consideration, and I look forward to discussing how my background aligns with {closing_org}.
 
 Sincerely,
 
-{full_name}
-Full Stack Developer
-Mobile: {phone}
-Email: {email_addr}
-LinkedIn: {linkedin}
-GitHub: {github}"""
+{sig_block}"""
     return body
 
 
@@ -2120,10 +2135,11 @@ def promote_to_winning_examples(logs_dir, norm_email, record):
     rec_id = f"replied_{norm_email}"
     if any(ex.get("id") == rec_id for ex in examples):
         return
+    ident_ex = platform_utils.get_candidate_identity()
     examples.append({
         "id": rec_id,
-        "job_title": record.get("job_title", "Full Stack Developer"),
-        "key_requirements": record.get("key_requirements") or ["Java 21", "Spring Boot 3", "React 19", "AWS"],
+        "job_title": record.get("job_title", ident_ex["default_role"]),
+        "key_requirements": record.get("key_requirements") or ident_ex["skills_list"][:4],
         "resume_summary": summary,
         "alignment_paragraph": alignment,
         "source": record.get("raw_email", norm_email),

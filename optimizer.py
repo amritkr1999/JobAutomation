@@ -160,23 +160,20 @@ def sync_and_promote_winning_examples(logs_dir=LOGS_DIR):
         if raw_email in existing_emails:
             continue
 
-        company = record.get('company', 'Reputed Technology Company')
-        title = record.get('job_title', 'Java Full Stack Developer')
+        ident = platform_utils.get_candidate_identity()
+        company = record.get('company', 'Target Organization')
+        title = record.get('job_title', ident['default_role'])
         summary = record.get('resume_summary', '')
         alignment = record.get('alignment_paragraph', '')
-        reqs = record.get('key_requirements') or ["Java 21", "Spring Boot 3", "Microservices", "React 19", "PostgreSQL", "AWS"]
+        reqs = record.get('key_requirements') or ident['skills_list'][:6]
 
-        # If summary or alignment wasn't saved in record, craft a gold-standard reference from the real win
-        ident = platform_utils.get_candidate_identity()
+        # If summary or alignment wasn't saved in record, synthesize from the active user profile
         if not summary:
-            summary = (
-                f"Full Stack Developer with {ident['total_experience']} of experience delivering scalable enterprise systems at {ident['current_company']}. "
-                f"Specialized in {ident['tech_stack']}, reducing DB latency by 40% and server response times by 35%."
-            )
+            summary = ident['summary_pitch']
         if not alignment:
             alignment = (
-                f"In my role at {ident['current_company']}, I built production microservices and tuned high-throughput relational databases—"
-                f"slashing API latency by 35% and database query times by 40%. My expertise with {ident['tech_stack']} directly addresses {company}'s engineering objectives."
+                f"In my role as {ident['default_role']} at {ident['current_company']}, I delivered measurable outcomes across "
+                f"{ident['core_skills']}, directly aligning with {company}'s priorities."
             )
 
         new_entry = {
@@ -226,24 +223,11 @@ def discover_and_update_keywords(logs_dir=LOGS_DIR):
     role_counter = Counter()
     trigger_counter = Counter()
 
-    # Seed baseline competencies for Amrit Kumar
-    baseline_tech = {
-        "Java": 60,
-        "Spring Boot": 55,
-        "Microservices": 45,
-        "React": 40,
-        "PostgreSQL": 35,
-        "AWS": 35,
-        "Python": 30,
-        "FastAPI": 30,
-        "Kafka": 25,
-        "Docker": 25,
-        "Redis": 20,
-        "REST API": 30,
-        "System Design": 25
-    }
-    for k, v in baseline_tech.items():
-        tech_counter[k] += v
+    # Seed baseline competencies dynamically from the active user's profile & master resume
+    ident_opt = platform_utils.get_candidate_identity()
+    user_skills = ident_opt.get("skills_list") or ["Communication", "Operations", "Reporting"]
+    for idx, sk in enumerate(user_skills[:10]):
+        tech_counter[sk] += max(20, 60 - idx * 4)
 
     baseline_triggers = {
         "hiring": 60,
@@ -281,7 +265,7 @@ def discover_and_update_keywords(logs_dir=LOGS_DIR):
         title = info.get('title', '').strip()
         if title:
             role_counter[title] += 1
-            for kw in ["Java", "Spring Boot", "Microservices", "React", "Python", "FastAPI", "AWS", "Kafka", "PostgreSQL"]:
+            for kw in user_skills:
                 if kw.lower() in title.lower():
                     tech_counter[kw] += 1
 
@@ -301,7 +285,7 @@ def discover_and_update_keywords(logs_dir=LOGS_DIR):
         for trig in ["hiring", "immediate", "urgent", "joiner", "send resume", "drop cv", "share profile"]:
             if trig in headline:
                 trigger_counter[trig] += 2
-        for tech in ["Java", "Spring Boot", "Microservices", "React", "Python", "FastAPI", "AWS", "Kafka", "PostgreSQL", "Docker"]:
+        for tech in user_skills:
             if tech.lower() in headline:
                 tech_counter[tech] += 2
 
@@ -375,37 +359,32 @@ def score_lead_relevance(job_title, content_text="", company_name="", recruiter_
     # Load Dynamic User Intent Profile
     user_intent = load_json_safe(os.path.join(LOGS_DIR, 'user_intent_profile.json'), {})
 
-    # 1. Core Technical Match (+30 max)
+    # 1. Core Skill & Role Match (+30 max) driven dynamically by active user's profile
+    ident_score = platform_utils.get_candidate_identity()
     core_matches = []
-    if "java" in full_text:
-        score += 15
-        core_matches.append("Java")
-    if "spring" in full_text or "springboot" in full_text:
-        score += 10
-        core_matches.append("Spring Boot")
-    if "microservice" in full_text:
-        score += 8
-        core_matches.append("Microservices")
-    if "react" in full_text:
-        score += 7
-        core_matches.append("React")
-    if "fastapi" in full_text or "python" in full_text:
-        score += 6
-        core_matches.append("Python/FastAPI")
-    if "aws" in full_text or "cloud" in full_text:
-        score += 5
-        core_matches.append("AWS")
+    profile_skills = ident_score.get("skills_list") or []
+    for sk in profile_skills[:8]:
+        if sk.lower() in full_text:
+            score += 8 if len(core_matches) < 2 else 5
+            core_matches.append(sk)
 
-    # Dynamic Intent Skills boost (Kafka, PostgreSQL, Redis, Docker, Kubernetes)
+    for tr in ident_score.get("target_roles", [])[:4]:
+        if tr.lower() in full_text and tr not in core_matches:
+            score += 8
+            core_matches.append(tr)
+
+    # Dynamic Intent Skills boost from user_intent_profile.json
     weighted_skills = user_intent.get('weighted_skills', {})
+    seen_matches = {m.lower() for m in core_matches}
     for w_skill, weight in weighted_skills.items():
-        if w_skill.lower() in full_text and w_skill not in ["Java 21", "Spring Boot 3", "Microservices", "React 19", "AWS"]:
+        if w_skill.lower() in full_text and w_skill.lower() not in seen_matches:
             if float(weight) >= 0.5:
                 score += 4
                 core_matches.append(w_skill)
+                seen_matches.add(w_skill.lower())
 
     if core_matches:
-        reasons.append(f"Core Tech Match (+{min(30, score-50)}): {', '.join(core_matches[:5])}")
+        reasons.append(f"Core Skill Match (+{min(30, max(0, score-50))}): {', '.join(core_matches[:5])}")
 
     # 1.5 Learned Persona Match (+10 bonus)
     for p in user_intent.get('personas', []):
@@ -525,33 +504,33 @@ Rules:
 def synthesize_genetic_mutations(champion_queries, top_tech, top_triggers, count=8):
     """
     Deterministic genetic algorithm:
-    Takes proven champion queries and mutates them with trending market tech and high-intent triggers.
+    Takes proven champion queries and mutates them with trending domain skills and high-intent triggers.
     """
     mutations = []
+    ident_mut = platform_utils.get_candidate_identity()
+    base_role = ident_mut["default_role"]
 
-    # Strategy 1: Tech cross-over mutations
-    tech_candidates = [t for t in top_tech if t.lower() not in ('system design', 'rest api')][:8]
-    if not tech_candidates:
-        tech_candidates = ["Spring Boot", "Microservices", "React", "AWS", "Kafka", "Python", "FastAPI"]
+    # Strategy 1: Domain skill cross-over mutations
+    skill_candidates = [t for t in top_tech if t.lower() not in ('system design', 'rest api')][:8]
+    if not skill_candidates:
+        skill_candidates = ident_mut["skills_list"][:6] or [base_role]
 
-    for t in tech_candidates:
-        if t.lower() != "java":
-            mutations.append(f'hiring ("Java" OR "{t}") email')
-            mutations.append(f'hiring Java "{t}" email')
+    anchor = skill_candidates[0]
+    for t in skill_candidates[1:]:
+        mutations.append(f'hiring ("{anchor}" OR "{t}") email')
+        mutations.append(f'hiring "{base_role}" "{t}" email')
 
     # Strategy 2: Urgency & availability mutations
     for trig in ["immediate joiner", "urgent requirement", "urgent hiring"]:
-        mutations.append(f'"{trig}" ("Java" OR "Spring Boot") email')
-        mutations.append(f'"{trig}" ("Java Developer" OR "Full Stack") resume')
+        mutations.append(f'"{trig}" ("{base_role}" OR "{anchor}") email')
+        mutations.append(f'"{trig}" ("{base_role}" OR "{skill_candidates[0]}") resume')
 
-    # Strategy 3: Decision maker & leadership targeting
-    mutations.append('("Engineering Manager" OR "Founder" OR "CTO") "hiring" ("Java" OR "Backend") email')
-    mutations.append('("Tech Lead" OR "Engineering Director") "hiring" ("Java" OR "Full Stack") email')
+    # Strategy 3: Decision maker & hiring team targeting
+    mutations.append(f'("Hiring Manager" OR "Founder" OR "HR") "hiring" ("{base_role}" OR "{anchor}") email')
 
     # Strategy 4: Direct recruiter outreach triggers
-    mutations.append('"we are hiring" ("Java Developer" OR "Full Stack") email')
-    mutations.append('hiring ("Java Full Stack" OR "Spring Boot React") email')
-    mutations.append('hiring ("Python FastAPI" OR "Java Backend") email')
+    mutations.append(f'"we are hiring" ("{base_role}" OR "{anchor}") email')
+    mutations.append(f'hiring ("{base_role}") ("share CV" OR "send resume") email')
 
     # Strategy 5: Persona-Based Compound Boolean Queries (Derived from Intent Profile)
     user_intent = load_json_safe(os.path.join(LOGS_DIR, 'user_intent_profile.json'), {})
@@ -659,14 +638,16 @@ def evolve_search_queries(config, logs_dir=LOGS_DIR, dry_run=False):
         if cand not in evolved_pool and len(evolved_pool) < 6:
             evolved_pool.append(cand)
 
-    # Fallback to defaults if pool is short
+    # Fallback to dynamic user-domain queries if pool is short
+    ident_ev = platform_utils.get_candidate_identity(config)
+    ev_role = ident_ev["default_role"]
+    ev_skill = (ident_ev.get("skills_list") or [ev_role])[0]
     default_fallbacks = [
-        "hiring Java email",
-        "hiring Spring Boot email",
-        "hiring Java Developer resume",
-        "hiring Java Full Stack email",
-        "immediate joiner Java email",
-        "urgent hiring Java email"
+        f'hiring "{ev_role}" email',
+        f'hiring "{ev_skill}" email',
+        f'hiring "{ev_role}" resume',
+        f'"immediate joiner" "{ev_role}" email',
+        f'"urgent hiring" "{ev_role}" email',
     ]
     for df in default_fallbacks:
         if df not in evolved_pool and len(evolved_pool) < 6:
@@ -676,14 +657,18 @@ def evolve_search_queries(config, logs_dir=LOGS_DIR, dry_run=False):
     # Also optimize LinkedIn Easy Apply Queries & Naukri Search Queries
     # -------------------------------------------------------------------------
     top_market_titles = [r[0] for r in disc_keywords.get('top_roles', []) if len(r[0]) < 45]
+    role_filter_tokens = [
+        tok for r in ident_ev.get("target_roles", []) + [ev_role] + ident_ev.get("skills_list", [])[:4]
+        for tok in re.findall(r'[a-z0-9]{3,}', str(r).lower())
+    ]
 
     # 1. LinkedIn Easy Apply queries evolution
     current_li_easy_queries = search_cfg.get('queries', [])
     evolved_li_easy_queries = list(current_li_easy_queries)
-    if top_market_titles:
+    if top_market_titles and role_filter_tokens:
         for title in top_market_titles:
             if title not in evolved_li_easy_queries and len(evolved_li_easy_queries) < 6:
-                if any(k in title.lower() for k in ('java', 'spring', 'full stack', 'backend', 'fastapi')):
+                if any(k in title.lower() for k in role_filter_tokens):
                     evolved_li_easy_queries.append(title)
 
     # 2. Naukri search queries evolution
@@ -692,18 +677,19 @@ def evolve_search_queries(config, logs_dir=LOGS_DIR, dry_run=False):
     current_naukri_queries = naukri_search.get('queries', [])
 
     evolved_naukri_queries = list(current_naukri_queries)
-    if top_market_titles:
+    if top_market_titles and role_filter_tokens:
         for title in top_market_titles:
             if title not in evolved_naukri_queries and len(evolved_naukri_queries) < 6:
-                if any(k in title.lower() for k in ('java', 'spring', 'full stack', 'backend', 'fastapi')):
+                if any(k in title.lower() for k in role_filter_tokens):
                     evolved_naukri_queries.append(title)
 
     # 3. Naukri Algorithmic Magnetism: Update Profile Headline with Top Discovered Skills
-    current_headline = naukri_cfg.get('profile_refresh', {}).get('default_headline', '')
     top_skills_clean = [t for t in top_tech if t.lower() not in ('system design', 'rest api')][:5]
     if top_skills_clean:
         skills_phrase = ", ".join(top_skills_clean)
-        new_headline = f"Java Full Stack Developer | 3.5 YOE | {skills_phrase} | Immediate / 7 Days Joiner"
+        new_headline = (
+            f"{ev_role} | {ident_ev['total_experience']} | {skills_phrase} | Notice: {ident_ev['notice_period']}"
+        )
         naukri_cfg.setdefault('profile_refresh', {})['default_headline'] = new_headline
 
     changes_made = (

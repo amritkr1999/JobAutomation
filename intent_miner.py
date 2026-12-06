@@ -122,29 +122,22 @@ def extract_raw_ocr_text(file_path):
 # -------------------------------------------------------------------------
 
 INTENT_EXTRACTION_PROMPT = """
-You are an advanced AI technical recruiting intelligence system.
+You are an advanced AI career and recruiting intelligence system across all industries (Business, Finance, Operations, Analytics, Sales, HR, Service Industry, and Software Engineering).
 Analyze the following raw OCR text extracted from a job post screenshot.
 Your task is to extract comprehensive, high-fidelity Job DNA as a single valid JSON object.
 
 Rules:
-1. "job_title": The primary job title being advertised (e.g. "Senior Java Developer", "Full Stack Engineer").
-2. "normalized_role": Normalize into one of:
-   - "Java Backend / Microservices"
-   - "Java Full Stack Developer"
-   - "Python FastAPI / Backend"
-   - "Full Stack Developer React"
-   - "Software Development Engineer II"
-   - "Cloud / Distributed Systems Engineer"
-   - "Other Technical Role"
-3. "seniority_level": "Junior (0-2y)", "Mid-Level (3-5y)", "Senior (5-8y)", or "Lead/Architect (8y+)".
-4. "primary_tech_stack": Array of core backend/frontend frameworks or languages mentioned (e.g. ["Java 21", "Spring Boot", "Microservices", "React"]).
-5. "secondary_tech_stack": Array of auxiliary tools, databases, or cloud infrastructure (e.g. ["Kafka", "PostgreSQL", "AWS", "Redis", "Docker", "Kubernetes"]).
+1. "job_title": The primary job title being advertised (e.g. "Operations Executive", "Financial Analyst", "Business Development Executive", or "Full Stack Developer").
+2. "normalized_role": Normalize cleanly into the concise job category (e.g. "Operations & Service Delivery", "Finance & Accounting", "Business & MIS Analysis", "Sales & Client Success", "Human Resources", "Software / Full Stack Engineering", or the role's primary category).
+3. "seniority_level": "Entry / Junior (0-2y)", "Mid-Level (3-5y)", "Senior (5-8y)", or "Lead / Manager (8y+)".
+4. "primary_tech_stack": Array of the primary skills, domain tools, certifications, or frameworks mentioned (e.g. ["Financial Modeling", "Excel", "Tally"] or ["SLA Management", "CRM"] or ["Java 21", "Spring Boot"]).
+5. "secondary_tech_stack": Array of auxiliary tools, software, processes, or supporting skills mentioned (e.g. ["SAP", "GST", "Reporting"] or ["AWS", "Docker"]).
 6. "company_name": Name of hiring organization (or "" if unspecified).
-7. "company_tier": "Product Startup", "High-Growth Scaleup", "Enterprise / MNC", "Fintech", "Staffing / Recruiter", or "Unknown".
+7. "company_tier": "Product Startup", "High-Growth Scaleup", "Enterprise / MNC", "Fintech / BFSI", "Consulting / Services", "Staffing / Recruiter", or "Unknown".
 8. "work_mode": "Remote", "Hybrid", "Onsite", or "Unspecified".
-9. "locations": Array of cities mentioned (e.g. ["Bengaluru", "Remote", "Pune"]).
-10. "experience_min": Minimum years of experience as a number (e.g. 3), or 0 if not stated.
-11. "experience_max": Maximum years of experience as a number (e.g. 6), or 0 if not stated.
+9. "locations": Array of cities mentioned (e.g. ["Bengaluru", "Mumbai", "Remote"]).
+10. "experience_min": Minimum years of experience as a number (e.g. 2), or 0 if not stated.
+11. "experience_max": Maximum years of experience as a number (e.g. 5), or 0 if not stated.
 12. "recruiter_cues": Array of hiring action/urgency phrases found in the text (e.g. ["immediate joiner", "urgent requirement", "drop cv", "send resume", "DM me"]).
 13. "recipient_email": Email address to apply to, or "" if none found.
 14. "recruiter_name": Name of the recruiter/poster if identifiable, or "" if none.
@@ -186,26 +179,32 @@ def fallback_heuristic_extraction(text):
     """High-accuracy deterministic fallback extractor when LLM is unavailable."""
     text_lower = text.lower()
 
-    # 1. Tech stack detection
-    tech_patterns = [
-        "Java 21", "Java 17", "Java 11", "Java", "Spring Boot 3", "Spring Boot",
-        "Microservices", "React 19", "React", "Next.js", "Python", "FastAPI",
-        "PostgreSQL", "MySQL", "MongoDB", "Redis", "Kafka", "RabbitMQ", "AWS",
-        "Docker", "Kubernetes", "gRPC", "GraphQL", "REST API", "Hibernate", "JPA",
-        "Elasticsearch", "System Design", "Distributed Systems"
+    # 1. Domain & Skill detection (User's own skills first + multi-domain patterns)
+    ident = platform_utils.get_candidate_identity()
+    skill_patterns = list(ident.get("skills_list") or []) + [
+        "Java 21", "Spring Boot", "Microservices", "React", "Python", "FastAPI",
+        "PostgreSQL", "MySQL", "SQL", "AWS", "Docker", "Kubernetes",
+        "Financial Modeling", "Tally", "SAP", "GST", "TDS", "Auditing", "Reconciliation",
+        "Advanced Excel", "Excel", "Power BI", "Tableau", "MIS Reporting", "KPI",
+        "Operations Management", "Service Delivery", "SLA", "SOP", "Vendor Management",
+        "CRM", "Salesforce", "HubSpot", "Zoho", "B2B Sales", "Account Management",
+        "Recruitment", "Talent Acquisition", "HRIS", "Payroll", "Onboarding",
     ]
     detected_primary = []
     detected_secondary = []
-    for t in tech_patterns:
-        # Match word boundaries for short terms like Java or AWS
-        pattern = r'\b' + re.escape(t.lower()) + r'\b'
+    user_skills_low = {s.lower() for s in ident.get("skills_list", [])}
+    seen_low = set()
+    for t in skill_patterns:
+        t_low = t.lower()
+        if t_low in seen_low:
+            continue
+        pattern = r'\b' + re.escape(t_low) + r'\b'
         if re.search(pattern, text_lower):
-            if t in ["Java 21", "Java", "Spring Boot", "Spring Boot 3", "Microservices", "React", "Python", "FastAPI"]:
-                if t not in detected_primary:
-                    detected_primary.append(t)
+            seen_low.add(t_low)
+            if t_low in user_skills_low or len(detected_primary) < 4:
+                detected_primary.append(t)
             else:
-                if t not in detected_secondary:
-                    detected_secondary.append(t)
+                detected_secondary.append(t)
 
     # 2. Recruiter cues
     cues = []
@@ -253,22 +252,32 @@ def fallback_heuristic_extraction(text):
         except Exception:
             pass
 
-    # 6. Normalized role
-    if "full stack" in text_lower or ("java" in text_lower and "react" in text_lower):
-        normalized_role = "Java Full Stack Developer"
+    # 6. Normalized role (respecting candidate's active domain as default)
+    if "financial" in text_lower or "accounts" in text_lower or "tally" in text_lower:
+        normalized_role = "Finance & Accounting"
+    elif "operations" in text_lower or "service delivery" in text_lower or "vendor" in text_lower:
+        normalized_role = "Operations & Service Delivery"
+    elif "business analyst" in text_lower or "mis" in text_lower or "power bi" in text_lower:
+        normalized_role = "Business / MIS Analyst"
+    elif "sales" in text_lower or "business development" in text_lower or "client relationship" in text_lower:
+        normalized_role = "Sales & Client Success"
+    elif "hr" in text_lower or "talent acquisition" in text_lower or "recruiter" in text_lower:
+        normalized_role = "Human Resources & Recruiting"
+    elif "full stack" in text_lower or ("java" in text_lower and "react" in text_lower):
+        normalized_role = "Full Stack Developer"
     elif "python" in text_lower or "fastapi" in text_lower:
-        normalized_role = "Python FastAPI / Backend"
+        normalized_role = "Python Backend Developer"
     elif "java" in text_lower or "spring" in text_lower:
-        normalized_role = "Java Backend / Microservices"
+        normalized_role = "Backend Developer"
     else:
-        normalized_role = "Other Technical Role"
+        normalized_role = ident["default_role"]
 
     return {
         "job_title": normalized_role,
         "normalized_role": normalized_role,
-        "seniority_level": "Mid-Level (3-5y)",
-        "primary_tech_stack": detected_primary or ["Java", "Spring Boot"],
-        "secondary_tech_stack": detected_secondary or ["Microservices", "PostgreSQL"],
+        "seniority_level": f"Experienced ({exp_min}-{exp_max}y)",
+        "primary_tech_stack": detected_primary or ident["skills_list"][:3],
+        "secondary_tech_stack": detected_secondary or ident["skills_list"][3:6],
         "company_name": "",
         "company_tier": "Unknown",
         "work_mode": work_mode,
@@ -439,15 +448,16 @@ def queue_lead_for_hunt(company_name: str, role: str, recruiter_hint: str = "",
                 save_json_safe(queue_path, queue)
             return existing
 
+    ident_q = platform_utils.get_candidate_identity()
     target = {
         "id": f"hunt_{datetime.now().strftime('%Y%m%d%H%M%S')}_{abs(hash(company + role + recruiter + p_url)) % 10000}",
         "company_name": company,
-        "role": role or "Software Engineer",
+        "role": role or ident_q["default_role"],
         "recruiter_hint": recruiter,
         "recruiter_title": recruiter_title,
         "profile_url": p_url,
         "target_type": target_type,
-        "primary_tech": primary_tech or ["Java", "Spring Boot", "React", "Microservices"],
+        "primary_tech": primary_tech or ident_q["skills_list"][:4],
         "source": source,
         "notes": notes,
         "status": "PENDING_HUNT",
@@ -551,19 +561,22 @@ def bridge_job_poster_and_referral(page, company: str, role: str, platform_name:
     if not company or company.lower() in ("company", "unknown company", "confidential", "na", "tech company", "startup"):
         return results
 
+    ident_hunt = platform_utils.get_candidate_identity()
+    default_role = ident_hunt["default_role"]
+    default_skills = ident_hunt["skills_list"][:4]
     # 1. Scrape Job Poster if present on the page/modal
     rec_name, rec_title, profile_url = extract_job_poster_from_page(page, container=modal_or_container)
     if rec_name:
         results["job_poster"] = queue_lead_for_hunt(
             company_name=company,
-            role=role or "Software Engineer",
+            role=role or default_role,
             recruiter_hint=rec_name,
             recruiter_title=rec_title,
             target_type="JOB_POSTER",
             profile_url=profile_url,
-            primary_tech=["Java", "Spring Boot", "Microservices", "React"],
+            primary_tech=default_skills,
             source=f"{platform_name}_job_poster",
-            notes=f"Recruiter {rec_name} ({rec_title}) posted {role} at {company} on {platform_name}",
+            notes=f"Recruiter {rec_name} ({rec_title}) posted {role or default_role} at {company} on {platform_name}",
             logs_dir=logs_dir
         )
         logging.info(
@@ -574,12 +587,12 @@ def bridge_job_poster_and_referral(page, company: str, role: str, platform_name:
     # 2. Always queue an Employee Referral Hunt for any hiring company discovered
     results["referral_hunt"] = queue_lead_for_hunt(
         company_name=company,
-        role=role or "Software Engineer",
+        role=role or default_role,
         recruiter_hint="",
         target_type="REFERRAL_HUNT",
-        primary_tech=["Java", "Spring Boot", "Microservices", "React"],
+        primary_tech=default_skills,
         source=f"{platform_name}_job_referral",
-        notes=f"Company actively hiring for {role} on {platform_name}. Seeking employee referral.",
+        notes=f"Company actively hiring for {role or default_role} on {platform_name}. Seeking employee referral.",
         logs_dir=logs_dir
     )
     logging.info(f"[{platform_name}] 🚀 Registered '{company}' for LinkedIn Employee Referral Hunt.")
@@ -671,21 +684,10 @@ def recompute_user_intent_profile(kb_data=None, logs_dir=LOGS_DIR):
         if dna.get("experience_max"):
             exp_maxs.append(dna.get("experience_max"))
 
-    # Baseline anchor weights for Amrit Kumar if dataset is still growing
-    baseline_anchors = {
-        "Java 21": 5.0,
-        "Spring Boot 3": 4.5,
-        "Microservices": 4.0,
-        "React 19": 3.5,
-        "PostgreSQL": 3.0,
-        "AWS": 3.0,
-        "Kafka": 2.5,
-        "Python": 2.0,
-        "FastAPI": 2.0,
-        "Docker": 2.0
-    }
-    for k, v in baseline_anchors.items():
-        tech_counter[k] += v
+    # Baseline anchor weights derived dynamically from the candidate's active profile & master resume
+    ident_prof = platform_utils.get_candidate_identity()
+    for idx, sk in enumerate(ident_prof.get("skills_list", [])[:8]):
+        tech_counter[sk] += max(1.5, 5.0 - idx * 0.5)
 
     total_role_weight = sum(role_counter.values()) or 1.0
     role_archetypes = [
@@ -699,29 +701,20 @@ def recompute_user_intent_profile(kb_data=None, logs_dir=LOGS_DIR):
         for k, v in tech_counter.most_common(20)
     }
 
-    avg_min_exp = round(sum(exp_mins) / len(exp_mins), 1) if exp_mins else 3.0
-    avg_max_exp = round(sum(exp_maxs) / len(exp_maxs), 1) if exp_maxs else 5.5
+    avg_min_exp = round(sum(exp_mins) / len(exp_mins), 1) if exp_mins else 2.0
+    avg_max_exp = round(sum(exp_maxs) / len(exp_maxs), 1) if exp_maxs else 5.0
 
-    # Structure discrete Personas for search query synthesis
+    # Dynamic Personas anchored around candidate's active target_roles and skills
+    t_roles = ident_prof.get("target_roles") or [ident_prof["default_role"]]
+    s_list = ident_prof.get("skills_list") or ["Communication", "Operations", "Reporting"]
     personas = [
         {
-            "id": "persona_java_microservices",
-            "name": "Java Microservices & Cloud Architect",
-            "primary_keywords": ["Java 21", "Spring Boot 3", "Microservices", "Kafka", "PostgreSQL", "AWS"],
-            "weight": 0.50
-        },
-        {
-            "id": "persona_fullstack_react",
-            "name": "Full Stack Java + React Specialist",
-            "primary_keywords": ["Java", "Spring Boot", "React 19", "TypeScript", "REST API", "Microservices"],
-            "weight": 0.35
-        },
-        {
-            "id": "persona_fastapi_python",
-            "name": "Python FastAPI & Cloud Backend",
-            "primary_keywords": ["Python", "FastAPI", "PostgreSQL", "AWS", "Microservices", "Docker"],
-            "weight": 0.15
+            "id": f"persona_{idx + 1}",
+            "name": r,
+            "primary_keywords": s_list[:6],
+            "weight": round(1.0 / len(t_roles[:3]), 2),
         }
+        for idx, r in enumerate(t_roles[:3])
     ]
 
     profile_data = {

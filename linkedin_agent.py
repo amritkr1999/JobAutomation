@@ -571,12 +571,14 @@ def harvest_recruiter_posts(page, config, ledger, logs_dir, max_harvest_override
 
     apply_route_optimizations(page, enabled=route_blocking)
 
+    ident_li = platform_utils.get_candidate_identity(config)
+    li_role = ident_li["default_role"]
+    li_skill = (ident_li.get("skills_list") or [li_role])[0]
     raw_queries = search_cfg.get('post_search_queries', [
-        "hiring (\"Java\" OR \"Spring Boot\") (\"email\" OR \"send resume\" OR \"share CV\" OR \"drop CV\")",
-        "\"we are hiring\" (\"Java Full Stack\" OR \"Spring Boot\" OR \"Microservices\") (\"@gmail.com\" OR \"@\" OR \"share your profile\")",
-        "\"immediate joiner\" (\"Java\" OR \"Spring Boot\") (\"notice period\" OR \"0-15 days\" OR \"immediate\")",
-        "\"urgent requirement\" (\"Java Developer\" OR \"Full Stack\") (\"share profile\" OR \"drop cv\" OR \"send cv\")",
-        "\"Java\" \"React\" (\"hiring\" OR \"job opening\") (\"careers@\" OR \"reach out\" OR \"send resume\")"
+        f'hiring ("{li_role}" OR "{li_skill}") ("email" OR "send resume" OR "share CV" OR "drop CV")',
+        f'"we are hiring" ("{li_role}" OR "{li_skill}") ("@gmail.com" OR "@" OR "share your profile")',
+        f'"immediate joiner" ("{li_role}" OR "{li_skill}") ("notice period" OR "0-15 days" OR "immediate")',
+        f'"urgent requirement" ("{li_role}") ("share profile" OR "drop cv" OR "send cv")',
     ])
 
     query_stats = load_linkedin_query_stats(logs_dir)
@@ -1141,7 +1143,7 @@ def run_linkedin_easy_apply(context, page, config, ledger, logs_dir, max_applies
         logging.info("[LinkedIn Easy Apply] Daily limit reached. Skipping further applications today.")
         return 0
 
-    queries = search_cfg.get('queries', ["Java Full Stack Developer", "Spring Boot Microservices Developer"])
+    queries = platform_utils.get_default_queries(config, "linkedin")
     locations = search_cfg.get('locations', ["Remote", "India", "Bengaluru", "Hyderabad", "Pune"])
     applied_this_run = 0
     applied_ledger = ledger.setdefault("applied_jobs", {})
@@ -1672,7 +1674,8 @@ def gather_outreach_candidates(page, config, ledger, conn_ledger, logs_dir, max_
                 rec_hint = target.get('recruiter_hint', '').strip()
                 rec_title = target.get('recruiter_title', '').strip()
                 target_type = target.get('target_type', 'JOB_POSTER')
-                target_role = target.get('role', 'Software Engineer').strip()
+                ident_li2 = platform_utils.get_candidate_identity(config)
+                target_role = target.get('role', ident_li2["default_role"]).strip()
 
                 if not co_name and not rec_hint:
                     continue
@@ -1698,10 +1701,10 @@ def gather_outreach_candidates(page, config, ledger, conn_ledger, logs_dir, max_
                     continue
 
                 if target_type == "REFERRAL_HUNT":
-                    h_query = f'"{co_name}" "Software Engineer"'
+                    h_query = f'"{co_name}" "{target_role}"'
                     cand_cat = "referral_lead"
                     cand_src = "referral_lead_hunt"
-                    cand_headline = f"Engineer at {co_name}"
+                    cand_headline = f"{target_role} at {co_name}"
                 elif target_type == "JOB_POSTER" or rec_hint:
                     agency_hint = ""
                     if " at " in rec_title:
@@ -1897,8 +1900,10 @@ def gather_outreach_candidates(page, config, ledger, conn_ledger, logs_dir, max_
             if len(candidates) >= max_needed:
                 break
             try:
-                co_query = f'"{co}" ("Software Engineer" OR "Senior Software Engineer" OR "Tech Lead" OR "Engineering Manager" OR "Technical Recruiter") India'
-                logging.info(f"[LinkedIn Outreach] Searching engineers & managers at target company: {co}")
+                ident_co = platform_utils.get_candidate_identity(config)
+                co_role_q = ident_co["default_role"]
+                co_query = f'"{co}" ("{co_role_q}" OR "Hiring Manager" OR "Recruiter" OR "HR" OR "Team Lead") India'
+                logging.info(f"[LinkedIn Outreach] Searching hiring contacts & peers at target company: {co}")
                 encoded_co = urllib.parse.quote(co_query)
                 search_url = f"https://www.linkedin.com/search/results/people/?keywords={encoded_co}&origin=GLOBAL_SEARCH_HEADER"
                 page.goto(search_url, wait_until="domcontentloaded", timeout=30000)
@@ -2744,7 +2749,7 @@ def check_and_message_accepted_connections(context, page, config, conn_ledger, l
                     "name": name,
                     "headline": headline,
                     "company": company,
-                    "role": "Software Engineer",
+                    "role": cand.get("role") or platform_utils.get_candidate_identity(config)["default_role"],
                     "category": category,
                     "status": "EXISTING_CONNECTED",
                     "source": "existing_connections_fallback",
@@ -2766,7 +2771,7 @@ def check_and_message_accepted_connections(context, page, config, conn_ledger, l
                     "name": name,
                     "headline": headline,
                     "company": company,
-                    "role": "Software Engineer",
+                    "role": cand.get("role") or platform_utils.get_candidate_identity(config)["default_role"],
                     "category": category,
                     "status": "EXISTING_CONNECTED",
                     "source": "existing_connections_fallback",

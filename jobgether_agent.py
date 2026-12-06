@@ -374,16 +374,9 @@ def apply_to_jobgether_jobs(page, config, ledger, logs_dir, max_applies=None):
         return 0
 
     search_cfg = jg_cfg.get("search", {})
-    queries = search_cfg.get("queries", [
-        "Java Full Stack Developer",
-        "Spring Boot Microservices",
-        "Full Stack Developer React Java",
-        "Java Backend Developer AWS",
-        "Python FastAPI Developer"
-    ])
+    queries = platform_utils.get_default_queries(config, "jobgether")
     excluded_keywords = search_cfg.get("excluded_title_keywords", [
-        ".net", "c#", "php", "wordpress", "salesforce", "sap", "manual testing",
-        "qa automation", "sdet", "director", "vp of", "lead architect"
+        "director", "vp of", "lead architect"
     ])
     max_min_exp = search_cfg.get("max_min_experience_allowed", 5)
     default_pitch = search_cfg.get("default_pitch_note", "")

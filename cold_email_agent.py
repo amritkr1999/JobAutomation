@@ -352,15 +352,16 @@ def compose_cold_subject(company_name, profile, variant_id="variant_a"):
             with open(reel_strat_file, 'r', encoding='utf-8') as f:
                 r_strat = json.load(f)
             templates = r_strat.get("subject_line_templates", [])
+            ident_sub = platform_utils.get_candidate_identity(profile)
             if templates and (variant_id.startswith("reel_") or random.random() < 0.35):
                 tpl = random.choice(templates)
                 # Safely format placeholders
                 res = tpl.replace("{company_name}", company_name or "your team")
                 res = res.replace("{sender_name}", sender_name)
                 res = res.replace("{notice}", notice)
-                res = res.replace("{tech_stack}", tech_stack)
-                res = res.replace("{role}", "Full Stack / Backend Engineer")
-                res = res.replace("{job_title}", "Full Stack / Backend Engineer")
+                res = res.replace("{tech_stack}", ident_sub["core_skills"])
+                res = res.replace("{role}", ident_sub["default_role"])
+                res = res.replace("{job_title}", ident_sub["default_role"])
                 res = res.replace("{name}", "Hiring Team")
                 # Strip any unresolved placeholders
                 res = re.sub(r'\{[a-zA-Z_]+\}', '', res).strip()
@@ -369,12 +370,16 @@ def compose_cold_subject(company_name, profile, variant_id="variant_a"):
         except Exception:
             pass
 
+    ident_sub = platform_utils.get_candidate_identity(profile)
+    role_title = ident_sub["default_role"]
+    yoe_str = ident_sub["total_experience"]
+    skills_short = ", ".join(ident_sub["skills_list"][:3])
     if variant_id == "variant_b" and company_name:
-        return f"Exploring Engineering Opportunities at {company_name} — {sender_name} (3+ YOE)"
+        return f"Exploring {role_title} Opportunities at {company_name} — {sender_name} ({yoe_str})"
     elif variant_id == "variant_c":
-        return f"Full Stack / Backend Engineer — {sender_name} | 3.5 YOE (Available in {notice})"
+        return f"{role_title} — {sender_name} | {yoe_str} (Available in {notice})"
     else:
-        return f"Full Stack Developer (Java 21, Spring Boot 3, React 19) — {sender_name} (Immediate Joiner)"
+        return f"{role_title} ({skills_short}) — {sender_name} (Notice: {notice})"
 
 
 def compose_cold_email_body(company_name, recruiter_name, profile, variant_id="variant_a"):
@@ -393,13 +398,15 @@ def compose_cold_email_body(company_name, recruiter_name, profile, variant_id="v
     ident = platform_utils.get_candidate_identity(profile)
     full_name = ident['full_name']
     notice = ident['notice_period']
-    phone = ident['phone']
-    email_addr = ident['email']
-    linkedin = ident['linkedin'] or 'https://linkedin.com/in/yourprofile'
-    github = ident['github'] or 'https://github.com/yourusername'
+    role_title = ident['default_role']
+    core_skills = ident['core_skills']
     curr_company = ident['current_company']
     total_exp = ident['total_experience']
-    target_target = f"{company_name}'s engineering team" if company_name else "your engineering team"
+    target_target = f"{company_name}'s team" if company_name else "your team"
+    highlights = platform_utils.get_master_highlights(max_items=2, config_or_profile=profile)
+    highlight_1 = highlights[0] if highlights else f"Delivered measurable quality, accuracy, and operational execution across {core_skills}."
+    highlight_2 = highlights[1] if len(highlights) > 1 else f"Strong track record collaborating with stakeholders and driving reliable outcomes."
+    sig_block = platform_utils.format_contact_block(ident, include_role=True)
 
     # Check for reel CTA advice
     custom_cta = "Would you be open to a brief 5-minute introductory call this week?"
@@ -418,21 +425,22 @@ def compose_cold_email_body(company_name, recruiter_name, profile, variant_id="v
     custom_cta = custom_cta.replace("{company_name}", company_name or "your team")
     custom_cta = custom_cta.replace("{sender_name}", full_name)
     custom_cta = custom_cta.replace("{notice}", notice)
-    custom_cta = custom_cta.replace("{tech_stack}", profile.get('tech_stack', 'Java 21, Spring Boot 3, React 19'))
+    custom_cta = custom_cta.replace("{tech_stack}", core_skills)
     custom_cta = custom_cta.replace("{recipient_name}", recruiter_name or "Hiring Team")
     custom_cta = custom_cta.replace("{name}", recruiter_name or "Hiring Team")
-    custom_cta = custom_cta.replace("{job_title}", "Full Stack / Backend Developer")
+    custom_cta = custom_cta.replace("{job_title}", role_title)
+    custom_cta = custom_cta.replace("{role}", role_title)
     custom_cta = re.sub(r'\{[a-zA-Z_]+\}', '', custom_cta).strip()
     
     if variant_id == "variant_b":
         body = f"""{greeting}
 
-I hope this email finds you well. I am reaching out to proactively explore Full Stack and Backend Engineering opportunities with {target_target}.
+I hope this email finds you well. I am reaching out to proactively explore {role_title} opportunities with {target_target}.
 
-Over the past {total_exp} as a Full Stack Developer (most recently at {curr_company}), I have engineered scalable enterprise microservices, modern frontends, and cloud pipelines:
-• Core Technologies: Java 21, Spring Boot 3, Microservices, React 19, Python FastAPI, PostgreSQL, AWS (EC2, S3, RDS).
-• Engineering Impact: Reduced API response times by 35% and database query latency by 40% across high-volume production datasets.
-• Availability: Immediate Joiner ({notice} Notice Period).
+Over the past {total_exp} as a {role_title} (most recently at {curr_company}), I have delivered measurable outcomes:
+• Core Competencies: {core_skills}.
+• Key Impact: {highlight_1}
+• Availability: {notice} Notice Period.
 
 {custom_cta}
 
@@ -440,36 +448,26 @@ Please find my master resume attached for your review. Thank you for your time a
 
 Best regards,
 
-{full_name}
-Full Stack Developer
-Mobile: {phone}
-Email: {email_addr}
-LinkedIn: {linkedin}
-GitHub: {github}"""
+{sig_block}"""
     else:
         body = f"""{greeting}
 
-I hope you are doing well. I am writing to express my strong interest in joining {target_target} as a Full Stack / Backend Developer.
+I hope you are doing well. I am writing to express my strong interest in joining {target_target} as a {role_title}.
 
-With 3+ years of hands-on experience delivering enterprise-grade platforms, here is a quick overview of how I can contribute:
-• Technical Specialization: Java 21, Spring Boot 3, Microservices Architecture, React 19, Python FastAPI, PostgreSQL, AWS.
-• Measurable Delivery: Designed low-latency RESTful APIs, optimized complex relational queries, and deployed robust containerized microservices.
-• Availability: Immediate Joiner ({notice} Notice Period).
+With {total_exp} of hands-on experience, here is a quick overview of how I can contribute:
+• Core Specialization: {core_skills}.
+• Measurable Delivery: {highlight_1} {highlight_2}
+• Availability: {notice} Notice Period.
 
 {custom_cta}
 
-I have attached my comprehensive resume for your consideration. I would greatly appreciate the opportunity to discuss how my technical expertise aligns with your team's goals.
+I have attached my resume for your consideration. I would greatly appreciate the opportunity to discuss how my background aligns with your team's goals.
 
 Thank you for your time, and I look forward to hearing from you.
 
 Sincerely,
 
-{full_name}
-Full Stack Developer
-Mobile: {phone}
-Email: {email_addr}
-LinkedIn: {linkedin}
-GitHub: {github}"""
+{sig_block}"""
         
     # Final safety sweep for any unrendered placeholders (e.g. {company_name}, {job_title}, etc.)
     body = body.replace("{company_name}", company_name or "your team")
@@ -579,20 +577,18 @@ def enqueue_cold_leads(raw_emails, source_info="Manual Input", logs_dir=None, co
 # -----------------------------------------------------------------------------
 
 def ensure_master_resume(config):
-    """Ensure a freshly rendered Master Full Stack Developer Resume PDF exists."""
+    """Ensure a freshly rendered Master Resume PDF exists for the candidate's active role."""
     paths = config.get('paths', {})
     output_dir = platform_utils.resolve_path(paths.get('output'), 'output', BASE_DIR)
     os.makedirs(output_dir, exist_ok=True)
     resume_path = os.path.join(output_dir, platform_utils.get_candidate_resume_filename(config))
     
+    ident = platform_utils.get_candidate_identity(config)
     profile = config.get('profile', {})
     master_jd_info = {
         "company_name": "",
-        "job_title": "Full Stack Developer",
-        "key_requirements": [
-            "Java 21", "Spring Boot 3", "Microservices", "React 19",
-            "Python FastAPI", "PostgreSQL", "AWS", "System Design"
-        ]
+        "job_title": ident["default_role"],
+        "key_requirements": ident["skills_list"][:8],
     }
     email_agent.create_tailored_pdf_resume(resume_path, profile, master_jd_info, jd_text="")
     return resume_path
@@ -713,12 +709,14 @@ def dispatch_cold_email_queue(limit=None, dry_run=False, force=False, config=Non
             continue
             
         # Send via SMTP
+        ident_dispatch = platform_utils.get_candidate_identity(config)
+        dispatch_role = cold_cfg.get('default_role_title') or ident_dispatch['default_role']
         logging.info(f"[ColdEmail] Sending to {email_addr} (Company: {company or 'Direct'}, Variant: {variant_id})...")
         sent_ok = email_agent.dispatch_gmail_smtp(
             config,
             email_addr,
             company,
-            "Full Stack Developer",
+            dispatch_role,
             body,
             master_resume_path,
             pdf_cover_path=master_resume_path if attach_cover else None,
@@ -734,10 +732,10 @@ def dispatch_cold_email_queue(limit=None, dry_run=False, force=False, config=Non
                 logs_dir,
                 email_addr,
                 company or "Cold Outreach Lead",
-                "Full Stack Developer",
+                dispatch_role,
                 sent_records,
                 email_variant=variant_id,
-                key_requirements=["Java 21", "Spring Boot 3", "Microservices", "React 19", "AWS"]
+                key_requirements=ident_dispatch["skills_list"][:5]
             )
             # Annotate sent_record with application_type
             norm_key = email_agent.normalize_email_identity(email_addr)

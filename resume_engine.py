@@ -69,9 +69,10 @@ def _skill_base_key(skill_name):
     return low
 
 
-def build_adaptive_subtitle(role="Full Stack Developer", highlighted_skills=None):
-    """Generate role-aligned headline subtitle without duplicate technology names."""
-    role = role.strip() if role else "Full Stack Developer"
+def build_adaptive_subtitle(role=None, highlighted_skills=None, config=None):
+    """Generate role-aligned headline subtitle from JD requirements and the candidate's active skills."""
+    ident = platform_utils.get_candidate_identity(config)
+    role = role.strip() if role and role.strip() else ident["default_role"]
     role_lower = role.lower()
     if any(k in role_lower for k in ["data analyst", "business intelligence", "bi analyst", "analytics"]):
         core_stack = ["SQL", "Python", "Power BI", "PostgreSQL", "ETL", "Data Modeling"]
@@ -81,8 +82,10 @@ def build_adaptive_subtitle(role="Full Stack Developer", highlighted_skills=None
         core_stack = ["Python", "Java 21", "PostgreSQL", "AWS", "API Integrations", "Client Solutions"]
     elif any(k in role_lower for k in ["technical project manager", "project manager", "tpm", "scrum master", "delivery manager", "program manager"]):
         core_stack = ["Agile / Scrum", "Sprint Delivery", "System Architecture", "Jira", "Risk Management", "Stakeholder Alignment"]
+    elif any(k in role_lower for k in ["full stack", "software", "backend", "frontend", "devops", "developer"]):
+        core_stack = ident["skills_list"][:6] if ident["is_tech"] else ["Java 21", "Spring Boot 3", "Microservices", "React 19", "Python FastAPI", "AWS"]
     else:
-        core_stack = ["Java 21", "Spring Boot 3", "Microservices", "React 19", "Python FastAPI", "AWS"]
+        core_stack = list(ident["skills_list"][:6]) or ["Communication", "Reporting", "Operations", "Stakeholder Management"]
 
     if highlighted_skills:
         for skill in reversed(highlighted_skills):
@@ -188,27 +191,36 @@ def compile_pdf_resume(resume_data, output_path, single_page=True, compact_level
     # 1. Header (Name + Adaptive Subtitle + Contact Links)
     ident = platform_utils.get_candidate_identity(p_info)
     full_name = ident["full_name"].upper()
-    subtitle = resume_data.get("subtitle") or build_adaptive_subtitle(p_info.get("default_title", "Full Stack Developer"))
+    subtitle = resume_data.get("subtitle") or build_adaptive_subtitle(p_info.get("default_title") or ident["default_role"], config=p_info)
     location = ident["location"]
     email_addr = ident["email"]
     phone = ident["phone"]
-    linkedin_url = ident["linkedin"] or 'https://linkedin.com/in/yourprofile'
-    github_url = ident["github"] or 'https://github.com/yourusername'
-
-    linkedin_display = linkedin_url.replace('https://www.', '').replace('https://', '').rstrip('/')
-    github_display = github_url.replace('https://www.', '').replace('https://', '').rstrip('/')
+    linkedin_url = ident["linkedin"]
+    github_url = ident["github"]
+    portfolio_url = ident.get("portfolio", "")
 
     story.append(Paragraph(full_name, name_style))
     story.append(Spacer(1, 2))
     story.append(Paragraph(subtitle, subtitle_style))
-    story.append(Paragraph(
-        f"{location} • Phone: {phone} • Email: <a href=\"mailto:{email_addr}\" color=\"#1A2B4C\">{email_addr}</a>",
-        contact_style
-    ))
-    story.append(Paragraph(
-        f"LinkedIn: <a href=\"{linkedin_url}\" color=\"#1A2B4C\">{linkedin_display}</a> • GitHub: <a href=\"{github_url}\" color=\"#1A2B4C\">{github_display}</a>",
-        subtitle_style
-    ))
+    contact_parts = [location]
+    if phone:
+        contact_parts.append(f"Phone: {phone}")
+    if email_addr:
+        contact_parts.append(f'Email: <a href="mailto:{email_addr}" color="#1A2B4C">{email_addr}</a>')
+    story.append(Paragraph(" • ".join(contact_parts), contact_style))
+
+    link_fragments = []
+    if linkedin_url:
+        linkedin_display = linkedin_url.replace('https://www.', '').replace('https://', '').rstrip('/')
+        link_fragments.append(f'LinkedIn: <a href="{linkedin_url}" color="#1A2B4C">{linkedin_display}</a>')
+    if github_url:
+        github_display = github_url.replace('https://www.', '').replace('https://', '').rstrip('/')
+        link_fragments.append(f'GitHub: <a href="{github_url}" color="#1A2B4C">{github_display}</a>')
+    if portfolio_url:
+        port_display = portfolio_url.replace('https://www.', '').replace('https://', '').rstrip('/')
+        link_fragments.append(f'Portfolio: <a href="{portfolio_url}" color="#1A2B4C">{port_display}</a>')
+    if link_fragments:
+        story.append(Paragraph(" • ".join(link_fragments), subtitle_style))
     story.append(Spacer(1, 3))
     story.append(HRFlowable(width="100%", thickness=1.2, color=PRIMARY_COLOR, spaceAfter=3, spaceBefore=0))
 
@@ -224,10 +236,11 @@ def compile_pdf_resume(resume_data, output_path, single_page=True, compact_level
         story.append(Paragraph(summary_text, body_style))
         story.append(Spacer(1, spacer_sec))
 
-    # 3. Core Technical Skills
+    # 3. Core Skills / Competencies
     skills_dict = resume_data.get('skills') or resume_data.get('core_skills') or {}
     if skills_dict:
-        story.append(Paragraph("CORE TECHNICAL SKILLS", sec_heading))
+        skills_heading = "CORE TECHNICAL SKILLS" if ident.get("is_tech") else "CORE SKILLS & COMPETENCIES"
+        story.append(Paragraph(skills_heading, sec_heading))
         story.append(HRFlowable(width="100%", thickness=0.5, color=DIVIDER_COLOR, spaceAfter=2.5, spaceBefore=0))
         for cat_name, skill_items in skills_dict.items():
             if isinstance(skill_items, list):
@@ -299,13 +312,13 @@ def compile_pdf_resume(resume_data, output_path, single_page=True, compact_level
     if edu:
         story.append(Paragraph("EDUCATION & CERTIFICATIONS", sec_heading))
         story.append(HRFlowable(width="100%", thickness=0.5, color=DIVIDER_COLOR, spaceAfter=2.5, spaceBefore=0))
-        degree = edu.get('degree') or 'B.Tech in Computer Science & Engineering'
-        inst = edu.get('institution') or 'Gandhi Institute for Technological Advancement (GITA)'
-        loc = edu.get('location') or 'Bhubaneswar, India'
-        period = edu.get('period') or '2019 – 2023'
+        degree = edu.get('degree') or ident.get('highest_degree') or 'Degree / Qualification'
+        inst = edu.get('institution') or 'University / Institution'
+        loc = edu.get('location') or ''
+        period = edu.get('period') or ''
         
-        left_text = f"<b>{degree}</b> — {inst}"
-        right_text = f"{period} | {loc}" if loc else period
+        left_text = f"<b>{degree}</b> — {inst}" if inst else f"<b>{degree}</b>"
+        right_text = f"{period} | {loc}" if (period and loc) else (period or loc)
 
         edu_table = Table([[Paragraph(left_text, role_left),
                             Paragraph(right_text, role_right)]], colWidths=[415, 141])

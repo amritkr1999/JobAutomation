@@ -246,7 +246,7 @@ def _bootstrap_from_sent_emails(crm_data: dict) -> dict:
         threads[norm_email] = {
             "recruiter_name": rec.get("recruiter_name", ""),
             "company": rec.get("company", "Company"),
-            "role": rec.get("job_title", "Software Engineer"),
+            "role": rec.get("job_title", platform_utils.get_candidate_identity().get("default_role", "Working Professional")),
             "contact_email": norm_email,
             "raw_email": raw_email,
             "source_channel": "COLD_EMAIL",
@@ -518,7 +518,7 @@ def record_incoming_message(email: str, subject: str, body_snippet: str, message
     entry = threads.get(norm, {
         "recruiter_name": recruiter_name,
         "company": company or "Unknown Company",
-        "role": role or "Software Engineer",
+        "role": role or platform_utils.get_candidate_identity().get("default_role", "Working Professional"),
         "contact_email": norm,
         "raw_email": email,
         "source_channel": "INBOUND_EMAIL",

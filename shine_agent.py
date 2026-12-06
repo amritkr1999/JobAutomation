@@ -358,7 +358,7 @@ def apply_to_shine_jobs(page, config, ledger, logs_dir, max_applies=None):
     """
     sh_cfg = config.get("shine", {})
     search_cfg = sh_cfg.get("search", {})
-    queries = search_cfg.get("queries", ["Java Full Stack Developer", "Spring Boot Microservices Developer", "Java Backend Developer"])
+    queries = platform_utils.get_default_queries(config, "shine")
     daily_limit = sh_cfg.get("daily_apply_limit", 50)
     per_run_limit = sh_cfg.get("apply_limit_per_run", 25)
 

@@ -4,7 +4,7 @@
     "active_hours_start": 10,
     "attach_cover_letter": false,
     "daily_send_limit": 25,
-    "default_role_title": "Full Stack Developer",
+    "default_role_title": "Working Professional",
     "enabled": true,
     "max_delay_seconds": 45,
     "max_per_domain_per_day": 2,
@@ -195,7 +195,7 @@
       "upload_fresh_resume": true
     },
     "search": {
-      "default_cover_note": "Hi, I am a Full Stack Developer with 3+ years of experience building scalable applications using modern backend and frontend stacks. I am available to join immediately and excited to contribute to your engineering team.",
+      "default_cover_note": "Hi, I am a seasoned professional with relevant industry experience and strong domain expertise. I am available to join on short notice and excited to contribute to your team.",
       "extract_hr_emails_to_dropzone": true
     }
   },
@@ -305,15 +305,15 @@
         "skip_if_prior_chat_exists": true,
         "max_messages_per_run": 5,
         "existing_templates": {
-          "agency_recruiter": "Hi {first_name}, hope you're doing well! Since we're connected here on LinkedIn, I wanted to share a quick update—I'm a Java & Full Stack Developer with 3+ years of experience in Spring Boot, Microservices, React, and AWS cloud systems, actively exploring new roles. Please keep me on your radar for any relevant openings at {company} or in your client network. Best regards!",
-          "hiring_manager": "Hi {first_name}, hope you're doing well! Great being connected with you on LinkedIn. I'm a Java & Full Stack Developer with 3+ years of experience building scalable microservices and cloud backends. Would love to stay on your radar for any relevant engineering openings at {company}. Best regards!",
-          "referral_lead": "Hi {first_name}, hope you're doing well! Since we're connected here on LinkedIn, I wanted to reach out—I'm a Java & Full Stack Developer with 3+ years of experience actively exploring backend/full-stack roles. If there are any relevant openings or referral opportunities at {company}, I'd really appreciate a quick pointer or referral. Best regards!",
-          "default": "Hi {first_name}, hope you're doing well! Great staying connected here on LinkedIn. I'm a Java & Full Stack Developer with 3+ years of experience in Spring Boot, React, and AWS cloud systems, currently exploring new backend/full-stack opportunities. Would appreciate keeping in touch if any relevant roles or referrals come up. Best regards!"
+          "agency_recruiter": "Hi {first_name}, hope you're doing well! Great being connected with you on LinkedIn. I'm actively exploring new roles matching my background and would appreciate staying on your radar for relevant openings at {company} or in your client network. Best regards!",
+          "hiring_manager": "Hi {first_name}, hope you're doing well! Great being connected with you on LinkedIn. Would love to stay on your radar for any relevant opportunities on your team at {company}. Best regards!",
+          "referral_lead": "Hi {first_name}, hope you're doing well! Since we're connected here on LinkedIn, I wanted to reach out—I'm actively exploring new opportunities and would appreciate a quick pointer if there are relevant openings at {company}. Best regards!",
+          "default": "Hi {first_name}, hope you're doing well! Great staying connected here on LinkedIn. Would appreciate keeping in touch if any relevant roles or referrals come up at {company}. Best regards!"
         },
         "templates": {
-          "agency_recruiter": "Hi {first_name}, thanks for connecting! I'm a Java & Full Stack Developer with 3+ years of experience specializing in Spring Boot, React, and AWS cloud systems. I'm actively exploring new opportunities (immediate joiner). Would love to stay on your radar for any upcoming engineering roles at {company} or within your client network. Looking forward to staying in touch!",
-          "hiring_manager": "Hi {first_name}, thanks for connecting! Noticed your engineering leadership at {company}. I'm a Java & Full Stack Developer with 3+ years of experience building scalable microservices and cloud backends. Always keen to connect with fellow engineering folks and open to discussing relevant opportunities on your team. Best regards!",
-          "default": "Hi {first_name}, thanks for connecting! As a Java & Full Stack Developer with 3+ years of experience in Spring Boot, React, and AWS cloud systems, I'd love to stay connected and on your radar for relevant tech opportunities. Best regards!"
+          "agency_recruiter": "Hi {first_name}, thanks for connecting! I'm actively exploring new opportunities and would love to stay on your radar for upcoming roles at {company} or within your client network. Looking forward to staying in touch!",
+          "hiring_manager": "Hi {first_name}, thanks for connecting! Great to connect with leadership at {company}. Always keen to exchange notes and explore relevant opportunities on your team. Best regards!",
+          "default": "Hi {first_name}, thanks for connecting! Looking forward to staying in touch and keeping on your radar for relevant opportunities. Best regards!"
         }
       }
     },
@@ -382,7 +382,7 @@
     "enabled": true,
     "headless": true,
     "profile_refresh": {
-      "default_headline": "Full Stack Developer | 3+ YOE | Java, Python, React, AWS | Immediate Joiner",
+      "default_headline": "Working Professional | 3+ YOE | Immediate Joiner",
       "enabled": true,
       "toggle_headline_heartbeat": true,
       "upload_fresh_resume": true
@@ -506,20 +506,32 @@
     "prevent_system_sleep": false
   },
   "profile": {
-    "approved_projects": [
-      "ProjectOne",
-      "ProjectTwo"
+    "approved_projects": [],
+    "core_skills": [
+      "Communication",
+      "Operations Management",
+      "Reporting & Analysis",
+      "Stakeholder Coordination"
     ],
-    "current_company": "Current Tech Corp",
+    "current_company": "Current Organization",
     "current_location": "Bengaluru, India",
+    "default_headline": "Working Professional | 3+ YOE | Immediate Joiner",
+    "default_role_title": "Working Professional",
     "email": "your_email@gmail.com",
     "full_name": "Your Full Name",
-    "github": "https://github.com/yourusername",
+    "github": "",
+    "highest_degree": "Bachelor's Degree (BBA / B.Com / B.Tech)",
+    "industry": "General / Corporate",
     "linkedin": "https://linkedin.com/in/yourprofile",
     "location": "Bengaluru, India",
     "notice_period": "15 days",
     "phone": "+91-9876543210",
+    "portfolio": "",
     "relevant_experience": "3+ Years",
+    "target_roles": [
+      "Operations Executive",
+      "Business Analyst"
+    ],
     "total_experience": "3.5 Years"
   },
   "recruiter_copilot": {
@@ -617,7 +629,7 @@
       "enabled": true
     },
     "search": {
-      "default_pitch_note": "Hi, I am a Full Stack Developer with 3+ years of experience building scalable applications. Immediate joiner and excited to contribute to high-impact product engineering.",
+      "default_pitch_note": "Hi, I am a results-driven professional with relevant experience and strong domain expertise. Available on short notice and excited to contribute to your organization.",
       "excluded_title_keywords": [
         ".net",
         "c#",

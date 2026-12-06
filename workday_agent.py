@@ -191,7 +191,7 @@ def search_workday_portal(page, portal_info, config, ledger, max_jobs=10):
     portal_url = portal_info.get("url")
     company_name = portal_info.get("name", "Company")
     wd_cfg = config.get("workday", {})
-    queries = wd_cfg.get("queries", ["Java", "Full Stack", "Software Engineer"])
+    queries = platform_utils.get_default_queries(config, "workday")
     applied_keys = set(ledger.get("applied_jobs", {}).keys())
 
     logging.info(f"Navigating to {company_name} Workday portal: {portal_url}")

@@ -202,12 +202,10 @@ def compose_whatsapp_pitch(company_name: str = "", role_title: str = "",
     sender_name = ident["full_name"]
     phone = ident["phone"]
     email = ident["email"]
-    linkedin = ident["linkedin"] or "https://linkedin.com/in/yourprofile"
-    github = ident["github"] or "https://github.com/yourusername"
     yoe = ident["total_experience"]
     notice = ident["notice_period"]
 
-    target_role = (role_title or "Full Stack Developer").strip()
+    target_role = (role_title or ident["default_role"]).strip()
     target_company = (company_name or "").strip()
     co_phrase = f" at *{target_company}*" if target_company and target_company.lower() not in ("company", "unknown", "client") else ""
 
@@ -232,22 +230,22 @@ def compose_whatsapp_pitch(company_name: str = "", role_title: str = "",
     ]
     opening = random.choice(openings)
 
-    # 3. Role-adaptive tech stack
+    # 3. Domain-adaptive core skills from user profile & master resume
     role_low = target_role.lower()
-    if "data" in role_low or "analyst" in role_low or "scientist" in role_low:
-        core_stack = "*Python, SQL, FastMCP, Pandas, Tableau, and Machine Learning pipelines*"
+    if not ident["is_tech"]:
+        core_stack = f"*{ident['core_skills']}*"
+    elif "data" in role_low or "analyst" in role_low or "scientist" in role_low:
+        core_stack = "*Python, SQL, Power BI, Data Modeling, and Analytics pipelines*"
     elif "project manager" in role_low or "tpm" in role_low or "scrum" in role_low:
-        core_stack = "*Technical Project Management, Agile Delivery, System Architecture, and Cross-Functional Leadership*"
-    elif "forward deployed" in role_low or "solution" in role_low:
-        core_stack = "*Full Stack Engineering (Java 21, React 19, Spring Boot, APIs) & Enterprise Client Solutioning*"
+        core_stack = "*Technical Project Management, Agile Delivery, Stakeholder Alignment, and Risk Mitigation*"
     else:
-        core_stack = "*Java 21, Spring Boot 3, React 19, Microservices, and PostgreSQL/Kafka*"
+        core_stack = f"*{ident['core_skills']}*"
 
     # 4. Experience & Stack Statements (3 variants)
     exp_statements = [
-        f"I am a {target_role} with *{yoe}+ of hands-on experience* specializing in {core_stack}.",
-        f"I bring *{yoe}+ of production software engineering experience* with deep expertise in {core_stack}.",
-        f"With *{yoe}+ of experience* building scalable enterprise systems using {core_stack}, I am actively exploring relevant opportunities."
+        f"I am a {target_role} with *{yoe} of hands-on experience* specializing in {core_stack}.",
+        f"I bring *{yoe} of relevant experience* with strong capabilities in {core_stack}.",
+        f"With *{yoe} of experience* delivering high-impact outcomes using {core_stack}, I am actively exploring matching roles."
     ]
     exp_statement = random.choice(exp_statements)
 
@@ -277,18 +275,21 @@ def compose_whatsapp_pitch(company_name: str = "", role_title: str = "",
     ]
     sign_off = random.choice(sign_offs)
 
-    pitch = (
-        f"{greeting}\n\n"
-        f"{opening}\n\n"
-        f"{exp_statement} {avail_statement}\n\n"
-        f"{cta}\n\n"
-        f"{sign_off}\n"
-        f"📱 {phone} | ✉️ {email}\n"
-        f"🔗 LinkedIn: {linkedin}\n"
-        f"💻 GitHub: {github}"
-    )
+    contact_lines = [sign_off]
+    contact_bits = [p for p in [f"📱 {phone}" if phone else "", f"✉️ {email}" if email else ""] if p]
+    if contact_bits:
+        contact_lines.append(" | ".join(contact_bits))
+    if ident.get("linkedin"):
+        contact_lines.append(f"🔗 LinkedIn: {ident['linkedin']}")
+    if ident.get("github"):
+        contact_lines.append(f"💻 GitHub: {ident['github']}")
+    if ident.get("portfolio"):
+        contact_lines.append(f"🌐 Portfolio: {ident['portfolio']}")
 
-    return pitch
+    return "\n".join([
+        greeting, "", opening, "", f"{exp_statement} {avail_statement}", "", cta, "",
+        "\n".join(contact_lines)
+    ])
 
 
 def get_wa_link(clean_digits: str, message_text: str) -> str:
@@ -379,7 +380,7 @@ def record_sent_message(lead: dict, status: str = "SENT", error: str = "",
         crm_tracker.record_outreach(
             email=f"wa_{clean_phone}@whatsapp.recruiter",
             company=lead.get("company_name", "WhatsApp Lead"),
-            role=lead.get("role", "Software Engineer"),
+            role=lead.get("role", platform_utils.get_candidate_identity().get("default_role", "Working Professional")),
             recruiter_name=lead.get("recruiter_name", ""),
             source_channel="WHATSAPP",
             metadata={
@@ -451,6 +452,7 @@ def enqueue_whatsapp_lead(phone_raw: str, company_name: str = "",
         if os.path.exists(fallback_root_pdf):
             resume_path = fallback_root_pdf
 
+    ident_wa = platform_utils.get_candidate_identity(config)
     lead_id = f"wa_{datetime.now().strftime('%Y%m%d%H%M%S')}_{clean_digits[-4:]}"
     lead_entry = {
         "id": lead_id,
@@ -458,7 +460,7 @@ def enqueue_whatsapp_lead(phone_raw: str, company_name: str = "",
         "phone_clean": clean_digits,
         "phone_formatted": formatted,
         "company_name": cleaned_company,
-        "role": role_title.strip() or "Full Stack Developer",
+        "role": role_title.strip() or ident_wa["default_role"],
         "recruiter_name": recruiter_name.strip(),
         "source": source,
         "notes": notes,
@@ -1085,7 +1087,7 @@ def scan_and_harvest_existing_queues(config: dict = None) -> tuple[int, int]:
                     ok, _ = enqueue_whatsapp_lead(
                         phone_raw=item["raw"],
                         company_name=clean_co or "Premium Client Company",
-                        role_title=t.get("role", "Full Stack Developer"),
+                        role_title=t.get("role", platform_utils.get_candidate_identity(config)["default_role"]),
                         recruiter_name=t.get("recruiter_hint", ""),
                         source=f"harvest:{t.get('source', 'lead_hunt_queue')}",
                         notes=t.get("notes", ""),
@@ -1112,7 +1114,7 @@ def scan_and_harvest_existing_queues(config: dict = None) -> tuple[int, int]:
                     ok, _ = enqueue_whatsapp_lead(
                         phone_raw=f_item["raw"],
                         company_name=dna.get("company_name", ""),
-                        role_title=dna.get("job_title", "Full Stack Developer"),
+                        role_title=dna.get("job_title", platform_utils.get_candidate_identity(config)["default_role"]),
                         recruiter_name=dna.get("recruiter_name", ""),
                         source=f"harvest:screenshot_kb:{item.get('filename')}",
                         config=config
@@ -1188,7 +1190,7 @@ def main():
     parser.add_argument('--force', action='store_true', help="Bypass business hours check or daily quota for testing")
     parser.add_argument('--add', type=str, help="Manually enqueue a phone number")
     parser.add_argument('--company', type=str, default="", help="Company name for manual lead")
-    parser.add_argument('--role', type=str, default="Full Stack Developer", help="Role title for manual lead")
+    parser.add_argument('--role', type=str, default="", help="Role title for manual lead")
     parser.add_argument('--recruiter', type=str, default="", help="Recruiter name for manual lead")
     parser.add_argument('--ingest', type=str, help="Path to image, text file, or string to ingest")
     parser.add_argument('--scan-leads', action='store_true', help="Harvest phone numbers from existing system queues")

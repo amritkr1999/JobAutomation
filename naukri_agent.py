@@ -95,14 +95,12 @@ def ensure_master_resume_pdf(config):
     os.makedirs(output_dir, exist_ok=True)
     master_pdf_path = os.path.join(output_dir, platform_utils.get_candidate_resume_filename(config))
 
+    ident_n = platform_utils.get_candidate_identity(config)
     profile = config.get('profile', {})
     master_jd_info = {
         "company_name": "",
-        "job_title": "Full Stack Developer",
-        "key_requirements": [
-            "Java 21", "Spring Boot 3", "Microservices", "React 19",
-            "Python FastAPI", "PostgreSQL", "AWS", "System Design"
-        ]
+        "job_title": ident_n["default_role"],
+        "key_requirements": ident_n["skills_list"][:8],
     }
     logging.info(f"[Naukri] Generating fresh master resume PDF -> {master_pdf_path}")
     email_agent.create_tailored_pdf_resume(master_pdf_path, profile, master_jd_info, jd_text="")
@@ -368,7 +366,7 @@ def refresh_naukri_profile(page, config, ledger, logs_dir):
                         if not current_text:
                             current_text = refresh_cfg.get(
                                 "default_headline",
-                                "Java Full Stack Developer | 3+ YOE | Java 21, Spring Boot 3, Microservices, React 19, Python FastAPI, PostgreSQL, AWS | Immediate / 7 Days Joiner"
+                                platform_utils.get_candidate_identity(config)["headline"],
                             )
                         if current_text.endswith("."):
                             new_text = current_text[:-1].strip()
@@ -551,8 +549,8 @@ def resolve_chatbot_answer(question_text, options, config):
         opts_str = f"Available Options: {options}\n" if options else "Input Type: Short Text / Number\n"
         prompt = f"""You are answering a job application screening chatbot question on behalf of candidate {ident['full_name']}.
 Candidate Profile:
-- Role: Software Engineer ({ident['total_experience']} total experience, {ident['relevant_experience']} relevant experience)
-- Skills: {ident['tech_stack']}
+- Role: {ident['default_role']} ({ident['highest_degree'] + ', ' if ident['highest_degree'] else ''}{ident['total_experience']} total experience, {ident['relevant_experience']} relevant experience)
+- Skills: {ident['core_skills']}
 - Current CTC: {qa_b.get('current_ctc_lpa', '12')} LPA
 - Expected CTC: {qa_b.get('expected_ctc_lpa', '15')} LPA
 - Notice Period: {ident['notice_period']}
@@ -1009,7 +1007,7 @@ def run_naukri_auto_apply(context, page, config, ledger, logs_dir, max_applies_o
             logging.warning(f"[Naukri] Recommended jobs scan warning: {e}")
 
     # 2. Collect from each configured Search Query
-    queries = search_cfg.get("queries", ["Java Full Stack Developer"])
+    queries = platform_utils.get_default_queries(config, "naukri")
     exp_years = int(search_cfg.get("experience_years", 3))
     freshness = int(search_cfg.get("freshness_days", 7))
     max_pages = int(search_cfg.get("max_pages_per_query", 2))

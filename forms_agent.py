@@ -222,15 +222,15 @@ def resolve_form_question(label_text: str, subtitle_text: str = "", field_type: 
 
     # 4. URLs & Profiles
     if "linkedin" in clean_label:
-        return ident["linkedin"] or "https://linkedin.com/in/yourprofile"
+        return ident["linkedin"] or ident["portfolio"] or "Not Applicable"
     if "github" in clean_label:
-        return ident["github"] or "https://github.com/yourusername"
+        return ident["github"] or ident["portfolio"] or "Not Applicable"
     if any(k in clean_label for k in ("portfolio", "website", "personal site", "project link")):
-        return ident["github"] or "https://github.com/yourusername"
+        return ident["portfolio"] or ident["linkedin"] or ident["github"] or "Not Applicable"
 
     # 5. Current Location / City / State
     if any(k in clean_label for k in ("current location", "current city", "base location", "where are you located", "city you live", "present location")) or clean_label == "current location":
-        loc = profile.get("current_location", "Bengaluru, India")
+        loc = ident["location"]
         if available_options:
             for opt in available_options:
                 opt_l = opt.lower()
@@ -256,10 +256,10 @@ def resolve_form_question(label_text: str, subtitle_text: str = "", field_type: 
 
     # 6. Current Employment & Roles
     if any(k in clean_label for k in ("current company", "current employer", "current organization", "company name", "present organization", "present company")):
-        return profile.get("current_company", "Tech Solutions Inc.")
+        return platform_utils.get_candidate_identity(config).get("current_company", "Current Organization")
 
     if any(k in clean_label for k in ("current designation", "current role", "job title", "current job title", "designation")):
-        return "Full Stack Developer"
+        return platform_utils.get_candidate_identity(config).get("default_role", "Working Professional")
 
     # 7. Total Experience (YOE)
     if any(k in clean_label for k in ("total experience", "years of experience", "total yoe", "overall experience", "total work experience")) or clean_label == "experience":
@@ -452,25 +452,39 @@ def resolve_form_question(label_text: str, subtitle_text: str = "", field_type: 
             return "1999-06-12"
         return dob_text
 
-    # 18. Key Skills & Primary Technologies
-    if any(k in clean_label for k in ("key skills", "primary skills", "tech stack", "technologies", "skill set", "skills")):
-        skills = "Java 21, Spring Boot, Microservices, React.js, Python, PostgreSQL, REST APIs, Docker, AWS, Kafka"
+    # 18. Key Skills & Core Competencies
+    ident_f = platform_utils.get_candidate_identity(config)
+    if any(k in clean_label for k in ("key skills", "primary skills", "tech stack", "technologies", "skill set", "skills", "competencies")):
+        skills = ident_f["core_skills"]
         if available_options:
-            # If multiple checkboxes or radio
-            matching = [opt for opt in available_options if any(s.lower() in opt.lower() for s in ("java", "spring", "react", "python", "microservice", "sql", "aws", "docker"))]
+            skill_tokens = [s.lower() for s in ident_f.get("skills_list", [])]
+            matching = []
+            for opt in available_options:
+                opt_clean = re.sub(r'\.js$', '', opt.lower()).strip()
+                if any(
+                    opt_clean in sk or sk in opt_clean or re.sub(r'\s*\d+(\.\d+)?$', '', sk).strip() == opt_clean
+                    for sk in skill_tokens
+                ):
+                    matching.append(opt)
             if matching:
                 return matching
         return skills
 
     # 19. Common Behavioral & Narrative Questions
     if any(k in clean_label for k in ("reason for change", "why looking for change", "why switch", "why are you looking")):
-        return "Seeking impactful engineering opportunities in high-scale distributed systems where I can contribute my Java 21, Spring Boot, and cloud architecture expertise."
+        return (
+            f"Seeking impactful {ident_f['default_role']} opportunities where I can contribute my "
+            f"{ident_f['total_experience']} of experience and strengths in {ident_f['core_skills']}."
+        )
 
     if any(k in clean_label for k in ("why do you want to join", "why this company", "why should we hire you", "what excites you")):
-        return "I am passionate about building resilient, mission-critical backend architectures and modern web applications alongside a high-performing engineering team."
+        return (
+            f"I am excited to bring my {ident_f['total_experience']} of experience as a {ident_f['default_role']} "
+            f"and expertise in {ident_f['core_skills']} to deliver measurable results for your team."
+        )
 
     if any(k in clean_label for k in ("brief description", "about yourself", "summary", "overview of your experience", "profile summary")):
-        return "Full Stack Software Engineer with 3.5 years of experience specializing in Java 21, Spring Boot, React, and PostgreSQL. Experienced in designing microservices and scalable cloud-native architectures."
+        return ident_f["summary_pitch"]
 
     if any(k in clean_label for k in ("any questions", "any comments", "additional information", "remarks")):
         return "None. Excited to discuss the role."

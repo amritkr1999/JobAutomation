@@ -476,7 +476,8 @@ def resolve_tailored_resume_for_ats(config: dict, company: str = "", job_title: 
 
         tailored_pdf_path = os.path.join(output_dir, platform_utils.get_candidate_resume_filename(config, company=company or "OPPORTUNITY"))
 
-        clean_role = job_title.strip() if job_title else "Full Stack Developer"
+        ident_ab = platform_utils.get_candidate_identity(config)
+        clean_role = job_title.strip() if job_title else ident_ab["default_role"]
         role_lower = clean_role.lower()
         if any(k in role_lower for k in ["data analyst", "business intelligence", "bi analyst", "analytics"]):
             default_reqs = ["SQL", "Python", "Power BI", "PostgreSQL", "ETL", "Data Modeling"]
@@ -486,8 +487,10 @@ def resolve_tailored_resume_for_ats(config: dict, company: str = "", job_title: 
             default_reqs = ["Python", "Java", "PostgreSQL", "AWS", "API Integrations", "System Design"]
         elif any(k in role_lower for k in ["technical project manager", "project manager", "tpm", "scrum master", "delivery manager", "program manager"]):
             default_reqs = ["Agile / Scrum", "Sprint Delivery", "System Architecture", "Jira", "Risk Management", "Stakeholder Alignment"]
+        elif ident_ab["is_tech"] and any(k in role_lower for k in ["full stack", "software", "backend", "frontend", "developer"]):
+            default_reqs = ident_ab["skills_list"][:6]
         else:
-            default_reqs = ["Java 21", "Spring Boot 3", "Microservices", "React 19", "Python FastAPI", "AWS"]
+            default_reqs = ident_ab["skills_list"][:6]
 
         jd_info = {
             "company_name": company,

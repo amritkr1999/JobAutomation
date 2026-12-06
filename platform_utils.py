@@ -277,43 +277,234 @@ def load_runtime_config(base_dir: Optional[str] = None) -> Dict[str, Any]:
     return {}
 
 
+def load_master_resume_safe(caller_file: Optional[str] = None) -> Dict[str, Any]:
+    """Load data/master_resume.json safely without crashing if missing or incomplete."""
+    base_dir = get_base_dir(caller_file)
+    mr_path = os.path.join(base_dir, "data", "master_resume.json")
+    if os.path.exists(mr_path):
+        try:
+            with open(mr_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                return data if isinstance(data, dict) else {}
+        except Exception:
+            pass
+    return {}
+
+
+def _flatten_core_skills(core_skills: Any, max_items: int = 12) -> List[str]:
+    """Flatten dict/list/string core_skills structures into an ordered unique list."""
+    items: List[str] = []
+    if isinstance(core_skills, dict):
+        for vals in core_skills.values():
+            if isinstance(vals, list):
+                items.extend(str(v).strip() for v in vals if str(v).strip())
+            elif isinstance(vals, str) and vals.strip():
+                items.extend(p.strip() for p in vals.split(",") if p.strip())
+    elif isinstance(core_skills, list):
+        items.extend(str(v).strip() for v in core_skills if str(v).strip())
+    elif isinstance(core_skills, str) and core_skills.strip():
+        items.extend(p.strip() for p in core_skills.split(",") if p.strip())
+
+    seen = set()
+    unique: List[str] = []
+    for item in items:
+        low = item.lower()
+        if low not in seen:
+            seen.add(low)
+            unique.append(item)
+        if len(unique) >= max_items:
+            break
+    return unique
+
+
+_TECH_MARKERS = (
+    "developer", "engineer", "architect", "devops", "sre", "programmer", "coder",
+    "java", "spring", "react", "angular", "python", "fastapi", "kubernetes", "docker",
+    "aws", "microservices", "typescript", "javascript", "node.js", "c++", "golang",
+)
+
+
+def is_tech_profile(role: str = "", skills: Optional[List[str]] = None) -> bool:
+    """Detect whether the candidate profile belongs to software engineering vs non-tech/business roles."""
+    haystack = f"{role or ''} {' '.join(skills or [])}".lower()
+    if any(k in haystack for k in ("analyst", "finance", "account", "b.com", "bba", "operations", "sales", "hr", "human resource", "customer success", "service delivery")):
+        # Allow explicitly technical roles like Software/Data Engineer to still classify as tech if dominant
+        if not any(t in (role or "").lower() for t in ("software engineer", "developer", "devops", "solutions engineer", "forward deployed")):
+            return False
+    return any(m in haystack for m in _TECH_MARKERS)
+
+
 def get_candidate_profile(config_or_profile: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Extract candidate profile dict from a config dict, profile dict, or config.json."""
     if isinstance(config_or_profile, dict):
         if "profile" in config_or_profile and isinstance(config_or_profile["profile"], dict):
             return config_or_profile["profile"]
-        if any(k in config_or_profile for k in ("full_name", "email", "phone", "linkedin", "github")):
+        if any(k in config_or_profile for k in ("full_name", "email", "phone", "linkedin", "github", "default_role_title", "default_title")):
             return config_or_profile
     return load_runtime_config().get("profile", {})
 
 
-def get_candidate_identity(config_or_profile: Optional[Dict[str, Any]] = None) -> Dict[str, str]:
-    """Return normalized candidate identity fields from config.json with safe generic fallbacks."""
+def get_candidate_identity(config_or_profile: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """
+    Return normalized candidate identity, degree, role, and skill fields from
+    config.json merged with data/master_resume.json, using domain-neutral fallbacks.
+    """
     cfg = config_or_profile if isinstance(config_or_profile, dict) and "profile" in config_or_profile else load_runtime_config()
     prof = get_candidate_profile(config_or_profile)
     email_cfg = cfg.get("email", {}) if isinstance(cfg, dict) else {}
+    cold_cfg = cfg.get("cold_email", {}) if isinstance(cfg, dict) else {}
+    naukri_cfg = cfg.get("naukri", {}) if isinstance(cfg, dict) else {}
+    if isinstance(config_or_profile, dict) and isinstance(config_or_profile.get("master_resume"), dict):
+        mr = config_or_profile.get("master_resume")
+    else:
+        mr = load_master_resume_safe()
+        prof_email = (prof.get("email") or email_cfg.get("sender_email") or "").strip().lower()
+        mr_email = (mr.get("personal_info", {}) or {}).get("email", "").strip().lower()
+        if prof_email and mr_email and prof_email != mr_email and not prof_email.startswith("your_"):
+            mr = {}
+    mr_p = mr.get("personal_info", {}) if isinstance(mr, dict) else {}
+    mr_edu = mr.get("education_and_certifications", {}) if isinstance(mr, dict) else {}
+    mr_summaries = mr.get("summaries", {}) if isinstance(mr, dict) else {}
 
-    full_name = (prof.get("full_name") or email_cfg.get("sender_name") or "Candidate").strip()
+    full_name = (prof.get("full_name") or mr_p.get("full_name") or email_cfg.get("sender_name") or "Candidate").strip()
     parts = full_name.split()
     first_name = parts[0] if parts else "Candidate"
     last_name = parts[-1] if len(parts) > 1 else ""
+
+    default_role = (
+        prof.get("default_role_title")
+        or prof.get("default_title")
+        or mr_p.get("default_title")
+        or cold_cfg.get("default_role_title")
+        or "Working Professional"
+    ).strip()
+
+    skills_raw = prof.get("core_skills") or prof.get("tech_stack") or mr.get("core_skills")
+    skills_list = _flatten_core_skills(skills_raw, max_items=60)
+    if not skills_list:
+        skills_list = ["Communication", "Problem Solving", "Stakeholder Coordination", "Reporting"]
+    core_skills_str = ", ".join(skills_list[:6])
+
+    total_exp = str(prof.get("total_experience") or prof.get("total_exp") or mr_p.get("total_experience") or "2+ Years").strip()
+    relevant_exp = str(prof.get("relevant_experience") or prof.get("relevant_exp") or mr_p.get("relevant_experience") or total_exp).strip()
+    notice = str(prof.get("notice_period") or mr_p.get("notice_period") or "Immediate / 15 days").strip()
+    highest_degree = str(
+        prof.get("highest_degree")
+        or prof.get("degree")
+        or mr_edu.get("degree")
+        or ""
+    ).strip()
+    industry = str(prof.get("industry") or prof.get("domain") or "").strip()
+    if not industry:
+        industry = "Software Engineering" if is_tech_profile(default_role, skills_list) else "Corporate & Services"
+
+    default_headline = (
+        prof.get("default_headline")
+        or (naukri_cfg.get("profile_refresh", {}) or {}).get("default_headline")
+        or f"{default_role} | {total_exp} | {', '.join(skills_list[:5])} | Notice: {notice}"
+    ).strip()
+
+    summary_pitch = str(
+        prof.get("default_pitch")
+        or mr_summaries.get("default")
+        or f"{default_role} with {total_exp} of experience skilled in {core_skills_str}."
+    ).strip()
+
+    target_roles = prof.get("target_roles") if isinstance(prof.get("target_roles"), list) else []
+    target_roles = [str(r).strip() for r in target_roles if str(r).strip()]
+    if not target_roles:
+        target_roles = [default_role]
 
     return {
         "full_name": full_name,
         "first_name": first_name,
         "last_name": last_name,
-        "email": (prof.get("email") or email_cfg.get("sender_email") or "candidate@example.com").strip(),
-        "phone": (prof.get("phone") or "+91-9876543210").strip(),
-        "location": (prof.get("current_location") or prof.get("location") or "Bengaluru, India").strip(),
-        "current_company": (prof.get("current_company") or "Current Organization").strip(),
-        "total_experience": str(prof.get("total_experience") or prof.get("total_exp") or "3+ Years").strip(),
-        "relevant_experience": str(prof.get("relevant_experience") or prof.get("relevant_exp") or "3+ Years").strip(),
-        "notice_period": str(prof.get("notice_period") or "15 days").strip(),
-        "linkedin": (prof.get("linkedin") or "").strip(),
-        "github": (prof.get("github") or "").strip(),
-        "tech_stack": (prof.get("tech_stack") or "Java, Spring Boot, React, Python, PostgreSQL, AWS").strip(),
+        "email": (prof.get("email") or mr_p.get("email") or email_cfg.get("sender_email") or "candidate@example.com").strip(),
+        "phone": (prof.get("phone") if "phone" in prof else mr_p.get("phone", "")).strip(),
+        "location": (prof.get("current_location") or prof.get("location") or mr_p.get("location") or "Bengaluru, India").strip(),
+        "current_company": (prof.get("current_company") or mr_p.get("current_company") or "Current Organization").strip(),
+        "total_experience": total_exp,
+        "relevant_experience": relevant_exp,
+        "notice_period": notice,
+        "linkedin": (prof.get("linkedin") if "linkedin" in prof else mr_p.get("linkedin", "")).strip(),
+        "github": (prof.get("github") if "github" in prof else mr_p.get("github", "")).strip(),
+        "portfolio": (prof.get("portfolio") or prof.get("website") or mr_p.get("portfolio") or "").strip(),
+        "default_role": default_role,
+        "highest_degree": highest_degree,
+        "industry": industry,
+        "core_skills": core_skills_str,
+        "tech_stack": core_skills_str,
+        "skills_list": skills_list,
+        "headline": default_headline,
+        "summary_pitch": summary_pitch,
+        "target_roles": target_roles,
+        "is_tech": is_tech_profile(default_role, skills_list),
         "slug": get_candidate_slug(prof),
     }
+
+
+def get_default_queries(config: Optional[Dict[str, Any]] = None, portal_key: Optional[str] = None) -> List[str]:
+    """Return configured search queries for a portal, falling back dynamically to the user's target roles."""
+    cfg = config if isinstance(config, dict) else load_runtime_config()
+    if portal_key and isinstance(cfg.get(portal_key), dict):
+        p_cfg = cfg[portal_key]
+        q = (p_cfg.get("search") or {}).get("queries") or p_cfg.get("queries")
+        if isinstance(q, list) and any(str(x).strip() for x in q):
+            return [str(x).strip() for x in q if str(x).strip()]
+
+    ident = get_candidate_identity(cfg)
+    return list(ident["target_roles"]) or [ident["default_role"]]
+
+
+def get_master_highlights(max_items: int = 3, config_or_profile: Optional[Dict[str, Any]] = None) -> List[str]:
+    """Extract top accomplishment bullets from matching data/master_resume.json for email/reply grounding."""
+    mr = load_master_resume_safe()
+    if isinstance(config_or_profile, dict):
+        prof = get_candidate_profile(config_or_profile)
+        prof_email = (prof.get("email") or (config_or_profile.get("email", {}) or {}).get("sender_email") or "").strip().lower()
+        mr_email = (mr.get("personal_info", {}) or {}).get("email", "").strip().lower()
+        if prof_email and mr_email and prof_email != mr_email and not prof_email.startswith("your_"):
+            return []
+    bullets: List[str] = []
+    for exp in mr.get("experience", []) if isinstance(mr.get("experience"), list) else []:
+        for b in exp.get("bullets", []):
+            text = b.get("text", "").strip() if isinstance(b, dict) else str(b).strip()
+            if text and text not in bullets:
+                bullets.append(text)
+            if len(bullets) >= max_items:
+                return bullets
+    return bullets
+
+
+def format_social_links(ident: Dict[str, Any], sep: str = " | ") -> str:
+    """Build LinkedIn / GitHub / Portfolio link line omitting empty fields."""
+    links: List[str] = []
+    if ident.get("linkedin"):
+        links.append(f"LinkedIn: {ident['linkedin']}")
+    if ident.get("github"):
+        links.append(f"GitHub: {ident['github']}")
+    if ident.get("portfolio"):
+        links.append(f"Portfolio: {ident['portfolio']}")
+    return sep.join(links)
+
+
+def format_contact_block(ident: Dict[str, Any], phone_override: Optional[str] = None, include_role: bool = False) -> str:
+    """Build multi-line plain-text email/reply signature omitting blank social URLs."""
+    lines: List[str] = [ident.get("full_name", "Candidate")]
+    if include_role and ident.get("default_role"):
+        lines.append(ident["default_role"])
+    phone = phone_override if phone_override is not None else ident.get("phone", "")
+    if phone:
+        lines.append(f"Mobile: {phone}")
+    if ident.get("email"):
+        lines.append(f"Email: {ident['email']}")
+    if ident.get("linkedin"):
+        lines.append(f"LinkedIn: {ident['linkedin']}")
+    if ident.get("github"):
+        lines.append(f"GitHub: {ident['github']}")
+    if ident.get("portfolio"):
+        lines.append(f"Portfolio: {ident['portfolio']}")
+    return "\n".join(lines)
 
 
 def get_candidate_slug(config_or_profile: Optional[Dict[str, Any]] = None) -> str:

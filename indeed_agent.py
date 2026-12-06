@@ -496,7 +496,7 @@ def apply_to_indeed_jobs(page, config, ledger, logs_dir, max_applies=None):
     """
     ind_cfg = config.get("indeed", {})
     search_cfg = ind_cfg.get("search", {})
-    queries = search_cfg.get("queries", ["Java Full Stack Developer", "Spring Boot Microservices Developer", "Java Backend Developer"])
+    queries = platform_utils.get_default_queries(config, "indeed")
     locations = search_cfg.get("locations", ["India", "Bengaluru, Karnataka", "Hyderabad, Telangana", "Remote"])
     daily_limit = ind_cfg.get("daily_apply_limit", 50)
     per_run_limit = ind_cfg.get("apply_limit_per_run", 25)

@@ -1,133 +1,79 @@
 {
   "personal_info": {
     "full_name": "Alex Mercer",
-    "default_title": "Full Stack Software Engineer",
+    "default_title": "Operations & Business Analyst",
     "phone": "+1-555-0199",
     "email": "alex.mercer@example.com",
-    "location": "San Francisco, CA",
-    "current_location": "San Francisco, CA",
+    "location": "Bengaluru, India",
+    "current_location": "Bengaluru, India",
     "notice_period": "15 days",
-    "total_experience": "4 Years",
-    "relevant_experience": "4 Years",
-    "current_company": "Apex Cloud Systems",
+    "total_experience": "3 Years",
+    "relevant_experience": "3 Years",
+    "current_company": "Horizon Services Pvt. Ltd.",
     "linkedin": "https://linkedin.com/in/alexmercer",
-    "github": "https://github.com/alexmercer"
+    "github": "",
+    "portfolio": ""
   },
   "summaries": {
-    "default": "Full Stack Engineer with 4+ years of experience architecting and delivering high-performance enterprise applications, microservices, and AI-driven platforms. Skilled in Python, TypeScript, React, Go, and PostgreSQL. Proven track record in optimizing backend performance and building resilient distributed systems.",
-    "backend_java": "Backend Software Engineer with 4+ years of experience designing scalable distributed systems, event-driven architectures (Kafka), and cloud architectures on AWS.",
-    "fullstack": "Full Stack Engineer with 4+ years of experience delivering end-to-end SaaS applications using modern TypeScript, React, Node.js, and cloud platforms.",
-    "cloud_devops": "Cloud & DevOps Engineer specializing in AWS cloud infrastructure, container orchestration, and automated CI/CD pipelines.",
-    "ai_systems": "AI Systems & Full Stack Developer with expertise in building asynchronous AI agent pipelines with Python, local LLMs, and modern web frameworks.",
-    "forward_deployed": "Client-facing Forward Deployed Engineer & Solutions Architect with 4+ years of experience translating customer requirements into production-ready software solutions, high-throughput data pipelines, and scalable cloud architectures.",
-    "technical_project_manager": "Technical Project Manager (TPM) with 4+ years of software engineering experience leading agile release cycles, sprint planning, cross-functional engineering alignment, and risk mitigation across enterprise cloud platforms."
+    "default": "Results-driven Operations & Business Analyst with 3+ years of experience streamlining service delivery workflows, SLA governance, and MIS reporting. Skilled in stakeholder management, Advanced Excel, process optimization, and KPI tracking.",
+    "finance": "Detail-oriented Finance & Accounts professional skilled in financial modeling, month-end reconciliations, GST/TDS compliance, and MIS reporting.",
+    "operations": "Operations & Service Delivery specialist experienced in SOP standardization, vendor coordination, escalation resolution, and SLA governance."
   },
   "core_skills": {
-    "Backend & Frameworks": [
-      "Python (FastAPI, Django)",
-      "Node.js / Express",
-      "Java / Spring Boot",
-      "RESTful API Design",
-      "Microservices Architecture",
-      "Kafka",
-      "GraphQL"
+    "Core Domain Competencies": [
+      "Operations Management",
+      "SLA & TAT Governance",
+      "MIS & KPI Reporting",
+      "Vendor Coordination",
+      "Stakeholder Management"
     ],
-    "Cloud & DevOps": [
-      "AWS (EC2, S3, RDS, CloudWatch)",
-      "Docker",
-      "Docker Compose",
-      "GitHub Actions CI/CD",
-      "Linux",
-      "Kubernetes"
-    ],
-    "Programming Languages": [
-      "Python 3.10+",
-      "TypeScript",
-      "JavaScript (ES6+)",
+    "Tools & Analytics": [
+      "Advanced Excel (Pivot Tables, XLOOKUP)",
+      "Power BI",
       "SQL",
-      "Go"
-    ],
-    "Frontend & Mobile": [
-      "React",
-      "Next.js",
-      "TypeScript",
-      "Tailwind CSS",
-      "Redux Toolkit"
-    ],
-    "Databases & Caching": [
-      "PostgreSQL",
-      "MySQL",
-      "Redis",
-      "MongoDB"
-    ],
-    "AI & Data Engineering": [
-      "Ollama",
-      "OpenAI API",
-      "LangChain",
-      "Pydantic"
+      "CRM Platforms",
+      "Google Workspace"
     ]
   },
   "experience": [
     {
-      "id": "apex_cloud",
-      "company": "Apex Cloud Systems",
-      "title": "Software Engineer",
+      "id": "horizon_services",
+      "company": "Horizon Services Pvt. Ltd.",
+      "title": "Operations & Business Analyst",
       "period": "2023 – Present",
-      "location": "San Francisco, CA",
+      "location": "Bengaluru, India",
       "bullets": [
         {
-          "text": "Architected and delivered multi-tenant microservices supporting 100k+ daily active users.",
-          "tags": ["backend", "microservices", "python", "cloud", "aws"]
+          "text": "Coordinated cross-functional service operations and automated weekly KPI dashboards, improving on-time SLA delivery to 97%.",
+          "tags": ["operations", "sla", "kpi", "reporting", "excel", "service delivery"]
         },
         {
-          "text": "Optimized database indexing and caching strategies, reducing p99 API response times by 40%.",
-          "tags": ["postgres", "redis", "performance", "optimization"]
-        },
-        {
-          "text": "Automated end-to-end deployment workflows using GitHub Actions and AWS ECS.",
-          "tags": ["devops", "aws", "docker", "ci/cd"]
-        }
-      ]
-    },
-    {
-      "id": "nova_tech",
-      "company": "Nova Technologies",
-      "title": "Junior Full Stack Developer",
-      "period": "2021 – 2023",
-      "location": "Austin, TX",
-      "bullets": [
-        {
-          "text": "Developed responsive customer-facing web dashboards using React and TypeScript.",
-          "tags": ["react", "frontend", "typescript"]
-        },
-        {
-          "text": "Collaborated with cross-functional teams to integrate RESTful endpoints and secure authentication flows.",
-          "tags": ["api", "rest", "fullstack"]
+          "text": "Streamlined vendor onboarding workflows and documented SOPs, reducing turnaround delays by 30%.",
+          "tags": ["vendor", "sop", "onboarding", "process improvement", "crm"]
         }
       ]
     }
   ],
   "projects": [
     {
-      "id": "autoflow",
-      "name": "AutoFlow",
-      "subtitle": "AI-Powered Workflow Automation Engine",
-      "role": "Creator & Lead Developer",
-      "tags": ["ai", "automation", "python", "react"],
+      "id": "service_sla_tracker",
+      "name": "Service SLA & Operations Tracker",
+      "subtitle": "Process Excellence & MIS Initiative",
+      "role": "Lead Analyst",
+      "tags": ["operations", "sla", "excel", "reporting", "mis", "analytics"],
       "bullets": [
-        "Built an autonomous agent framework using Python, FastAPI, and local LLMs.",
-        "Integrated real-time task notifications via Webhooks and Telegram bots."
+        "Built automated Excel and Power BI tracking templates eliminating 5+ hours/week of manual reporting.",
+        "Standardized escalation workflows across support and vendor teams."
       ]
     }
   ],
   "education_and_certifications": {
-    "degree": "Bachelor of Science in Computer Science",
+    "degree": "BBA / B.Com (Bachelor of Business Administration)",
     "institution": "State University",
-    "period": "2017 – 2021",
-    "problem_solving": "Solved 300+ algorithms and data structures problems.",
+    "period": "2018 – 2021",
     "certifications": [
-      "AWS Certified Solutions Architect",
-      "Docker Certified Associate"
+      "Business Analytics & Advanced Excel Certification",
+      "Lean Process Improvement Fundamentals"
     ]
   }
 }

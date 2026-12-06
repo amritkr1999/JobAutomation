@@ -317,14 +317,14 @@ def apply_to_wellfound_jobs(page, config, ledger, logs_dir, max_applies=None):
     """
     wf_cfg = config.get("wellfound", {})
     search_cfg = wf_cfg.get("search", {})
-    queries = search_cfg.get("queries", ["Java Full Stack Developer", "Spring Boot Microservices", "Full Stack Developer React"])
+    queries = platform_utils.get_default_queries(config, "wellfound")
     daily_limit = wf_cfg.get("daily_apply_limit", 40)
     per_run_limit = wf_cfg.get("apply_limit_per_run", 20)
     ident = platform_utils.get_candidate_identity(config)
     pitch_note = search_cfg.get("default_pitch_note", (
-        f"Hi, I am {ident['full_name']}, a Full Stack Developer with {ident['total_experience']} of experience building scalable applications using "
-        f"{ident['tech_stack']}. "
-        f"Notice period: {ident['notice_period']} — excited to contribute to high-impact product engineering."
+        f"Hi, I am {ident['full_name']}, a {ident['default_role']} with {ident['total_experience']} of experience skilled in "
+        f"{ident['core_skills']}. "
+        f"Notice period: {ident['notice_period']} — excited to contribute to your team."
     ))
 
     applied_today = count_applies_today(ledger)

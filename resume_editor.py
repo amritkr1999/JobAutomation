@@ -43,8 +43,9 @@ from resume_engine import (
     CONFIG_PATH
 )
 
-# Common tech keywords for intelligent JD parsing
+# Multi-domain keywords across Tech, Business, Finance, Operations, Sales & HR for intelligent JD parsing
 TECH_KEYWORDS = [
+    # Software & Data Engineering
     "java", "java 21", "spring", "spring boot", "spring boot 3", "microservices",
     "kafka", "redis", "postgresql", "postgres", "mysql", "mongodb", "aws", "s3",
     "rds", "ec2", "cloudwatch", "docker", "kubernetes", "k8s", "react", "react 19",
@@ -55,15 +56,34 @@ TECH_KEYWORDS = [
     "jwt", "oauth2", "spring security", "security", "grpc", "junit", "mockito",
     "elasticsearch", "rabbitmq", "terraform", "linux", "git", "websockets", "vite",
     "redux", "sql", "nosql", "event-driven", "swagger", "openapi", "liquibase", "flyway",
+    # Analytics & BI
     "power bi", "tableau", "pandas", "numpy", "scikit-learn", "sklearn", "dax", "power query",
     "data modeling", "eda", "etl", "data pipeline", "star schema", "machine learning",
-    "data science", "data analyst", "nlp", "embeddings", "statistical analysis", "statistics",
-    "hypothesis testing", "a/b testing", "excel", "looker", "metabase", "anomaly detection",
+    "data science", "data analyst", "business analyst", "nlp", "embeddings", "statistical analysis",
+    "statistics", "hypothesis testing", "a/b testing", "excel", "advanced excel", "looker",
+    "metabase", "anomaly detection", "mis reporting", "kpi tracking", "requirements gathering",
+    "brd", "frd", "uat", "dashboarding", "data visualization",
+    # Solutions & Project Delivery
     "forward deployed", "fde", "solutions engineer", "solutions architecture", "solution architect",
     "api integration", "client solutions", "rapid prototyping", "poc", "mvp",
     "technical project manager", "project manager", "tpm", "scrum master", "agile", "scrum",
     "sprint planning", "jira", "confluence", "linear", "stakeholder management", "risk mitigation",
-    "sdlc", "delivery management", "release management"
+    "sdlc", "delivery management", "release management",
+    # Finance, Accounting & Audit (B.Com / M.Com / CA / Finance)
+    "financial modeling", "tally", "tally prime", "sap", "sap fico", "gst", "tds",
+    "accounts payable", "accounts receivable", "reconciliation", "general ledger", "auditing",
+    "budgeting", "forecasting", "variance analysis", "fp&a", "financial reporting",
+    "taxation", "cost accounting", "bookkeeping", "working capital", "invoicing",
+    # Operations, Service Delivery & Supply Chain (BBA / MBA Ops)
+    "operations management", "service delivery", "sla", "tat", "sop", "vendor management",
+    "vendor coordination", "escalation handling", "process improvement", "six sigma",
+    "lean", "supply chain", "inventory management", "logistics", "procurement",
+    "quality assurance", "client onboarding", "customer experience",
+    # Sales, Client Success & HR
+    "client relationship", "account management", "b2b sales", "lead generation",
+    "negotiation", "crm", "salesforce", "hubspot", "zoho", "customer retention",
+    "customer success", "zendesk", "freshdesk", "talent acquisition", "recruitment",
+    "onboarding", "hris", "payroll", "employee engagement", "performance management",
 ]
 
 
@@ -127,15 +147,32 @@ def extract_keywords_from_jd(jd_text):
         "agile": "Agile / Scrum", "scrum": "Agile / Scrum", "sprint planning": "Sprint Planning",
         "jira": "Jira", "confluence": "Confluence", "linear": "Linear",
         "stakeholder management": "Stakeholder Management", "risk mitigation": "Risk Mitigation",
-        "sdlc": "SDLC", "delivery management": "Delivery Management", "release management": "Release Engineering"
+        "sdlc": "SDLC", "delivery management": "Delivery Management", "release management": "Release Engineering",
+        "sla": "SLA", "tat": "TAT", "sop": "SOP", "crm": "CRM", "sap": "SAP", "sap fico": "SAP FICO",
+        "gst": "GST", "tds": "TDS", "fp&a": "FP&A", "mis reporting": "MIS Reporting",
+        "kpi tracking": "KPI Tracking", "brd": "BRD", "frd": "FRD", "uat": "UAT",
+        "hris": "HRIS", "b2b sales": "B2B Sales"
     }
+    # Also match domain keywords dynamically from the user's own master_resume.json skills
+    try:
+        mr_skills = platform_utils._flatten_core_skills(
+            platform_utils.load_master_resume_safe().get("core_skills", {}),
+            max_items=40,
+        )
+        for sk in mr_skills:
+            sk_low = sk.lower().strip()
+            if len(sk_low) >= 3 and re.search(r'\b' + re.escape(sk_low) + r'\b', text_lower):
+                if sk_low not in found and sk not in capitalized:
+                    capitalized.append(sk)
+    except Exception:
+        pass
     seen = set()
     for f in found:
         mapped = mapping.get(f, f.title())
         if mapped not in seen:
             seen.add(mapped)
             capitalized.append(mapped)
-    return capitalized
+    return list(dict.fromkeys(capitalized))
 
 
 def generate_tailored_summary(master_data, role_title, key_reqs, jd_text="", preset_type=None):
@@ -175,13 +212,14 @@ def generate_tailored_summary(master_data, role_title, key_reqs, jd_text="", pre
     try:
         cfg = platform_utils.load_runtime_config()
         ident = platform_utils.get_candidate_identity(cfg)
+        active_role = role_title or ident["default_role"]
         prompt = f"""
-Candidate: {ident['full_name']}, {ident['total_experience']} experience as {role_title or 'Software Engineer'}.
-Target Role: {role_title}
+Candidate: {ident['full_name']}, {ident['total_experience']} experience as {active_role}{', ' + ident['highest_degree'] if ident['highest_degree'] else ''}.
+Target Role: {active_role}
 Key Requirements: {', '.join(key_reqs[:6])}
 
-Write a high-impact, professional 2-3 sentence resume summary aligning the candidate's {ident['tech_stack']} achievements with these requirements.
-Keep under 50 words. Do NOT include company names or salary. Say "improving query performance" or "reducing query latency", NEVER "reducing query speeds". Return ONLY the summary text.
+Write a high-impact, professional 2-3 sentence resume summary aligning the candidate's {ident['core_skills']} achievements with these requirements.
+Keep under 50 words. Do NOT include company names or salary. Stay accurate to the candidate's actual domain ({ident['industry']}). Return ONLY the summary text.
 """
         res_text = hardware_profiler.generate_ai_text(
             prompt=prompt,
@@ -445,9 +483,10 @@ def create_tailored_resume_data(
     """Build a complete tailored resume dictionary ready for PDF compilation."""
     master = load_master_resume()
     
+    ident = platform_utils.get_candidate_identity()
     # 1. Determine Target Role Title
     if not role_title:
-        role_title = master.get('personal_info', {}).get('default_title', 'Full Stack Developer')
+        role_title = master.get('personal_info', {}).get('default_title') or ident['default_role']
         
     # 2. Extract Key Requirements
     key_reqs = []
@@ -473,8 +512,11 @@ def create_tailored_resume_data(
             key_reqs = ["Python", "Java", "PostgreSQL", "AWS", "API Integrations", "System Design"]
         elif any(k in role_lower for k in ["technical project manager", "project manager", "tpm", "scrum master", "delivery manager", "program manager"]):
             key_reqs = ["Agile / Scrum", "Sprint Delivery", "System Architecture", "Jira", "Risk Management", "Stakeholder Alignment"]
+        elif any(k in role_lower for k in ["full stack", "software", "backend", "frontend", "devops", "developer"]):
+            key_reqs = ident["skills_list"][:6] if ident["is_tech"] else ["Java 21", "Spring Boot 3", "Microservices", "React 19", "PostgreSQL", "AWS"]
         else:
-            key_reqs = ["Java 21", "Spring Boot 3", "Microservices", "React 19", "PostgreSQL", "AWS"]
+            master_flat = platform_utils._flatten_core_skills(master.get("core_skills", {}), max_items=6)
+            key_reqs = master_flat or ident["skills_list"][:6]
 
     # 3. Build Subtitle
     subtitle = build_adaptive_subtitle(role_title, key_reqs)
@@ -589,9 +631,10 @@ def run_interactive_wizard():
     choice = input("\nSelect an option [1-7]: ").strip()
     
     if choice == '1':
-        company = input("Company Name (e.g. Swiggy, Google, Zeta): ").strip()
-        role = input("Target Role (default: Full Stack Developer): ").strip() or "Full Stack Developer"
-        skills = input("Skills to Emphasize (comma-separated, e.g. Kafka, Redis, AWS): ").strip()
+        ident_cli = platform_utils.get_candidate_identity()
+        company = input("Company Name (e.g. Acme Corp, Deloitte, Swiggy): ").strip()
+        role = input(f"Target Role (default: {ident_cli['default_role']}): ").strip() or ident_cli['default_role']
+        skills = input("Skills to Emphasize (comma-separated, optional): ").strip()
         custom_sum = input("Custom Summary Override (leave blank for auto-tailored): ").strip()
         
         print("\n⚙️  Tailoring resume & compiling 1-page PDF...")
@@ -602,12 +645,13 @@ def run_interactive_wizard():
             summary_override=custom_sum,
             open_preview=True
         )
-        print(f"\n✅ Resume successfully generated and opened in macOS Preview!")
+        print(f"\n✅ Resume successfully generated and opened!")
         print(f"📄 PDF Location: {pdf_path}")
         print(f"🎯 Target Title: {tailored['subtitle']}")
         print(f"📝 Summary:\n   {tailored['summary']}")
 
     elif choice == '2':
+        ident_cli = platform_utils.get_candidate_identity()
         company = input("Company Name (optional): ").strip()
         role = input("Target Role (leave blank to auto-detect): ").strip()
         print("\nPaste Job Description below. Press ENTER then Ctrl+D (EOF) when finished:")
@@ -616,20 +660,21 @@ def run_interactive_wizard():
         print("\n⚙️  Analyzing JD, extracting keywords & compiling PDF...")
         pdf_path, tailored = generate_resume_pdf(
             company_name=company,
-            role_title=role or "Full Stack Developer",
+            role_title=role or ident_cli['default_role'],
             jd_text=jd_lines,
             open_preview=True
         )
-        print(f"\n✅ Tailored Resume successfully generated and opened in macOS Preview!")
+        print(f"\n✅ Tailored Resume successfully generated and opened!")
         print(f"📄 PDF Location: {pdf_path}")
         print(f"🎯 Target Title: {tailored['subtitle']}")
         print(f"📝 Tailored Summary:\n   {tailored['summary']}")
 
     elif choice == '3':
+        ident_cli = platform_utils.get_candidate_identity()
         print("\n⚙️  Compiling fresh Master Resume PDF...")
         pdf_path, _ = generate_resume_pdf(
             company_name="",
-            role_title="Full Stack Developer",
+            role_title=ident_cli['default_role'],
             open_preview=True
         )
         print(f"\n✅ Fresh Master Resume generated and opened!")
@@ -736,7 +781,7 @@ WEB_HTML_TEMPLATE = """<!DOCTYPE html>
       <span class="badge">ATS 1-Page Engine</span>
     </div>
     <div style="font-size: 12px; opacity: 0.9;">
-      Java 21 • Spring Boot 3 • React 19 • Python FastAPI • AWS
+      Dynamic Multi-Role ATS Resume Engine
     </div>
   </header>
 
@@ -747,16 +792,16 @@ WEB_HTML_TEMPLATE = """<!DOCTYPE html>
       <div class="row">
         <div class="col">
           <label>Target Company</label>
-          <input type="text" id="company" placeholder="e.g. Swiggy, Google, Zeta">
+          <input type="text" id="company" placeholder="e.g. Company or Organization Name">
         </div>
         <div class="col">
           <label>Target Role Title</label>
-          <input type="text" id="roleTitle" value="Full Stack Developer">
+          <input type="text" id="roleTitle" value="">
         </div>
       </div>
 
       <label>Skills to Emphasize (comma-separated)</label>
-      <input type="text" id="highlightSkills" placeholder="e.g. Kafka, Redis, Microservices, AWS">
+      <input type="text" id="highlightSkills" placeholder="e.g. Financial Modeling, Excel, Operations or SQL, AWS">
 
       <label>Paste Raw Job Description (optional auto-tailoring)</label>
       <textarea id="jdText" placeholder="Paste JD requirements or recruiter message here..."></textarea>
@@ -765,11 +810,7 @@ WEB_HTML_TEMPLATE = """<!DOCTYPE html>
       <label>Preset Summary Type</label>
       <select id="summaryPreset" onchange="applyPreset()">
         <option value="">Custom / Auto-Tailored</option>
-        <option value="default">Default Full Stack</option>
-        <option value="backend_java">Senior Java Backend (Kafka, Microservices)</option>
-        <option value="fullstack">Full Stack Engineer (React 19, Spring Boot)</option>
-        <option value="cloud_devops">Cloud & DevOps (AWS, Docker, CI/CD)</option>
-        <option value="ai_systems">AI Systems (FastAPI, Ollama, Gemini)</option>
+        <option value="default">Master Profile Default Summary</option>
       </select>
       <label>Summary Content</label>
       <textarea id="summaryText" rows="3"></textarea>
@@ -789,15 +830,15 @@ WEB_HTML_TEMPLATE = """<!DOCTYPE html>
 
       <div class="paper" id="paper">
         <h2 id="prevName">CANDIDATE NAME</h2>
-        <div class="sub" id="prevSubtitle">Full Stack Software Engineer | Microservices • Cloud Architecture • Web Applications</div>
-        <div class="contact" id="prevContact">Mobile: +91-9876543210 | Email: candidate@example.com</div>
-        <div class="sub" id="prevLinks">LinkedIn: https://linkedin.com/in/yourprofile | GitHub: https://github.com/yourusername</div>
+        <div class="sub" id="prevSubtitle">Target Role | Core Skills &amp; Competencies</div>
+        <div class="contact" id="prevContact">Mobile: Phone | Email: email@example.com</div>
+        <div class="sub" id="prevLinks"></div>
         <hr>
 
         <div class="p-sec">PROFESSIONAL SUMMARY</div>
         <p id="prevSummary">Loading master profile...</p>
 
-        <div class="p-sec">CORE TECHNICAL SKILLS</div>
+        <div class="p-sec">CORE SKILLS &amp; COMPETENCIES</div>
         <ul id="prevSkills"></ul>
 
         <div class="p-sec">PROFESSIONAL EXPERIENCE</div>
@@ -807,8 +848,7 @@ WEB_HTML_TEMPLATE = """<!DOCTYPE html>
         <div id="prevProjects"></div>
 
         <div class="p-sec">EDUCATION & CERTIFICATIONS</div>
-        <p><b>Bachelor of Technology (B.Tech) – CSE</b> — State University (2019 – 2023)</p>
-        <p>• <b>Problem Solving:</b> Solved 200+ algorithm and system design problems.</p>
+        <p id="prevEdu">Loading education &amp; certifications...</p>
       </div>
     </div>
   </div>
@@ -821,6 +861,27 @@ WEB_HTML_TEMPLATE = """<!DOCTYPE html>
     async function loadInitial() {
       const res = await fetch('/api/resume');
       masterData = await res.json();
+      const pi = masterData.personal_info || {};
+      if (pi.full_name) document.getElementById('prevName').innerText = pi.full_name.toUpperCase();
+      if (pi.default_title) document.getElementById('roleTitle').value = pi.default_title;
+      document.getElementById('prevContact').innerText = `Mobile: ${pi.phone || ''} | Email: ${pi.email || ''}`;
+      const linkParts = [];
+      if (pi.linkedin) linkParts.push(`LinkedIn: ${pi.linkedin}`);
+      if (pi.github) linkParts.push(`GitHub: ${pi.github}`);
+      if (pi.portfolio) linkParts.push(`Portfolio: ${pi.portfolio}`);
+      document.getElementById('prevLinks').innerText = linkParts.join(' | ');
+      const sel = document.getElementById('summaryPreset');
+      if (masterData.summaries) {
+        sel.innerHTML = '<option value="">Custom / Auto-Tailored</option>';
+        for (const k of Object.keys(masterData.summaries)) {
+          const opt = document.createElement('option');
+          opt.value = k;
+          opt.textContent = k.replace(/_/g, ' ').replace(/\\b\\w/g, c => c.toUpperCase());
+          sel.appendChild(opt);
+        }
+      }
+      const edu = masterData.education_and_certifications || {};
+      document.getElementById('prevEdu').innerHTML = `<b>${edu.degree || ''}</b>${edu.institution ? ' — ' + edu.institution : ''}${edu.period ? ' (' + edu.period + ')' : ''}`;
       document.getElementById('summaryText').value = masterData.summaries?.default || '';
       updateLivePreview();
     }
@@ -834,12 +895,12 @@ WEB_HTML_TEMPLATE = """<!DOCTYPE html>
     }
 
     function updateLivePreview() {
-      const role = document.getElementById('roleTitle').value || 'Full Stack Developer';
+      const role = document.getElementById('roleTitle').value || masterData.personal_info?.default_title || 'Professional';
       const skills = document.getElementById('highlightSkills').value.split(',').map(s => s.trim()).filter(Boolean);
-      const coreStack = ["Java 21", "Spring Boot 3", "Microservices", "React 19", "Python FastAPI"];
+      const coreStack = Object.values(masterData.core_skills || {}).flat().slice(0, 5);
       
       const combined = [...skills, ...coreStack].filter((v, i, a) => a.indexOf(v) === i).slice(0, 5);
-      document.getElementById('prevSubtitle').innerText = `${role} | ${combined.join(' • ')}`;
+      document.getElementById('prevSubtitle').innerText = combined.length ? `${role} | ${combined.join(' • ')}` : role;
       document.getElementById('prevSummary').innerText = document.getElementById('summaryText').value || masterData.summaries?.default || '';
 
       // Skills

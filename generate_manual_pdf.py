@@ -175,7 +175,7 @@ def ensure_architecture_diagram(output_path="assets/architecture_diagram.png"):
     draw.rectangle([(0, 0), (W, 110)], fill="#111827")
     draw.line([(0, 110), (W, 110)], fill="#1E293B", width=2)
     draw.text((50, 24), "Job Automation System — Autonomous Architecture Overview", font=font_header, fill="#38BDF8")
-    draw.text((50, 75), "Candidate: Amrit Kumar (Java 21, Spring Boot 3, React 19, Python, AWS)  •  8 Portals  •  100% Background Execution", font=font_sub, fill="#94A3B8")
+    draw.text((50, 75), "Multi-User & Any-Degree Job Automation Engine (Tech, Business, Finance, Ops, HR)  •  Adaptive Hardware Tiers  •  macOS, Windows & Linux", font=font_sub, fill="#94A3B8")
 
     cols = [
         ("1. INGESTION & DATA FEEDS", 50, 500, "#38BDF8", "#0369A1"),
@@ -224,12 +224,12 @@ def ensure_architecture_diagram(output_path="assets/architecture_diagram.png"):
         "Foundit.in (Monster India tech opportunities)"
     ], "MULTI-PORTAL", "#6366F1")
 
-    draw_card(70, 685, 460, 130, "Target Keywords & Stacks", "Filtered criteria from config.json", [
-        "Java 21, Spring Boot 3, Microservices",
-        "React 19, Python FastAPI, PostgreSQL, AWS",
-        "Target Seniority: 3.5 YOE (skips > 5 YOE)",
-        "Excludes: .NET, PHP, WordPress, Salesforce, QA"
-    ], "STACK FILTER", "#8B5CF6")
+    draw_card(70, 685, 460, 130, "Dynamic Domain & Degree Filters", "config.json + domain_presets.py", [
+        "Supports Any Degree/Track (BBA, B.Com, MBA, Ops, Tech)",
+        "Interactive setup_wizard.py presets & custom roles",
+        "Reads target_roles, core_skills & exclusions dynamically",
+        "Hides blank GitHub links for non-technical profiles"
+    ], "ANY DOMAIN", "#8B5CF6")
 
     # Column 2 Left Sub-column
     draw_card(600, 205, 530, 175, "Cold Email & Dropzone Engine", "agent.py & cold_email_agent.py", [

@@ -428,7 +428,7 @@ def run_instahyre_auto_apply(context, page, config, ledger, logs_dir, max_applie
     ident = platform_utils.get_candidate_identity(config)
     default_note = search_cfg.get(
         'default_cover_note',
-        f"Hi, I am {ident['full_name']}, a Full Stack Developer with {ident['total_experience']} of experience building scalable applications using {ident['tech_stack']}. Notice period: {ident['notice_period']}."
+        f"Hi, I am {ident['full_name']}, a {ident['default_role']} with {ident['total_experience']} of experience skilled in {ident['core_skills']}. Notice period: {ident['notice_period']}."
     )
 
     applies_today = count_applies_today(ledger)

@@ -135,7 +135,7 @@ def classify_and_solve_deterministic(question_text: str, subtitle: str = "",
                 if any(c in opt_l for c in ("bengaluru", "bangalore", "india", "remote", "flexible", "hybrid")):
                     return opt
             return options[0]
-        return "Bengaluru, India"
+        return ident["location"]
 
     if "current location" in full_text or "current city" in full_text or (q_clean == "city"):
         if options:
@@ -193,11 +193,13 @@ def classify_and_solve_deterministic(question_text: str, subtitle: str = "",
 
     # 5. Current Employer & Role
     if any(k in full_text for k in ("current employer", "current company", "present organization", "name of your current", "most recent company", "company name")):
-        ans = profile.get("current_company", "Tech Solutions Inc.")
+        ident_cur = platform_utils.get_candidate_identity(profile)
+        ans = ident_cur["current_company"]
         return pick_best_option(ans, options) if options else ans
 
     if any(k in full_text for k in ("current designation", "current title", "job title", "current role", "present designation")):
-        ans = "Full Stack Developer"
+        ident_cur = platform_utils.get_candidate_identity(profile)
+        ans = ident_cur["default_role"]
         return pick_best_option(ans, options) if options else ans
 
     # 6. Experience & YOE
@@ -329,7 +331,7 @@ def query_ai_for_answer(question_text: str, options: Optional[List[str]] = None,
     system_prompt = (
         f"You are answering a job application screening question on behalf of candidate {ident['full_name']}.\n"
         "Candidate Facts:\n"
-        f"- Role: Software Engineer with {ident['total_experience']} of experience ({ident['tech_stack']})\n"
+        f"- Role: {ident['default_role']} ({ident['highest_degree'] + ', ' if ident['highest_degree'] else ''}{ident['total_experience']} of experience; Key Skills: {ident['core_skills']})\n"
         f"- Location: {ident['location']} (Open to Relocation / Hybrid / Remote)\n"
         "- Work Authorization: India (Yes), US/International (Requires Sponsorship)\n"
         f"- Notice Period: {ident['notice_period']} (Immediate joiner)\n"
@@ -423,25 +425,31 @@ def generate_contextual_fallback(question_text: str, options: Optional[List[str]
         return f"{qa_bank.get('expected_ctc_lpa', '15')} LPA"
 
     if any(w in q_low for w in ("github", "git", "portfolio")):
-        return ident["github"] or "https://github.com/yourusername"
+        return ident["github"] or ident["portfolio"] or ident["linkedin"] or "Not Applicable"
 
     if any(w in q_low for w in ("linkedin", "link", "url")):
-        return ident["linkedin"] or "https://linkedin.com/in/yourprofile"
+        return ident["linkedin"] or ident["portfolio"] or "https://linkedin.com/in/yourprofile"
 
     if any(w in q_low for w in ("about yourself", "background", "tell us about", "who are you")):
-        return (f"Full Stack Software Engineer with {ident['total_experience']} of experience specializing in {ident['tech_stack']}. "
-                "I have architected high-throughput platforms, improved database query performance, "
-                f"and led technical deliverables from architecture through production. Notice period: {ident['notice_period']}.")
+        return ident["summary_pitch"] or (
+            f"{ident['default_role']} with {ident['total_experience']} of experience specializing in {ident['core_skills']}. "
+            f"Notice period: {ident['notice_period']}."
+        )
 
     if any(w in q_low for w in ("why", "interest", "excite", "why do you want", "why us")):
-        return (f"I am excited about the opportunity to contribute to high-impact systems where resilience, high throughput, and clean architecture "
-                f"are paramount. My background in {ident['tech_stack']} aligns closely with "
-                "engineering scalable platforms, and I look forward to bringing that same focus to your team's upcoming initiatives.")
+        return (
+            f"I am excited about the opportunity to bring my {ident['total_experience']} of experience as a {ident['default_role']} "
+            f"and core strengths in {ident['core_skills']} to deliver measurable value and grow with your team."
+        )
 
     if any(w in q_low for w in ("project", "achievement", "accomplishment", "challenge", "built", "proud of", "technical problem", "system design")):
-        return ("In a recent production platform, our backend faced database connection pool exhaustion under high concurrent query spikes. "
-                "I refactored connection management, tuned SQL queries with targeted composite indexing, and decoupled intensive data sync "
-                "routines using asynchronous event processing—eliminating timeouts and cutting query latency by 40%.")
+        highlights = platform_utils.get_master_highlights(max_items=2)
+        if highlights:
+            return " ".join(highlights)
+        return (
+            f"In my role as {ident['default_role']} at {ident['current_company']}, I streamlined key workflows and delivered "
+            f"consistent improvements across {ident['core_skills']}."
+        )
 
     # Binary affirmative confirmation
     if any(w in q_low for w in ("confirm", "agree", "certify", "authorized", "acknowledge")):

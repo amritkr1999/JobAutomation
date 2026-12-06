@@ -624,13 +624,7 @@ def apply_to_foundit_jobs(page, config, ledger, logs_dir, max_applies=None):
     """
     fnd_cfg = config.get("foundit", {})
     search_cfg = fnd_cfg.get("search", {})
-    queries = search_cfg.get("queries", [
-        "Java Full Stack Developer",
-        "Spring Boot Microservices Developer",
-        "Java Backend Developer",
-        "Full Stack Developer React Java",
-        "Python FastAPI Developer"
-    ])
+    queries = platform_utils.get_default_queries(config, "foundit")
     locations = search_cfg.get("locations", ["Bengaluru", "Hyderabad", "Pune", "Remote", "India"])
     daily_limit = fnd_cfg.get("daily_apply_limit", 50)
     per_run_limit = fnd_cfg.get("apply_limit_per_run", 25)

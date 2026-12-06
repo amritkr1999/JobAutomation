@@ -75,10 +75,11 @@ def query_ollama_draft(prompt: str, config: dict = None) -> str:
     ident = platform_utils.get_candidate_identity(config)
 
     system_prompt = (
-        f"You are {ident['full_name']}, an experienced Software Engineer ({ident['total_experience']}: {ident['tech_stack']}). "
-        "You are replying to an HR/technical recruiter. Write a courteous, professional, concise, "
+        f"You are {ident['full_name']}, an experienced {ident['default_role']} "
+        f"({ident['total_experience']}: {ident['core_skills']}). "
+        "You are replying to an HR or hiring contact. Write a courteous, professional, concise, "
         "and action-oriented email reply. Do NOT include markdown code blocks, placeholders like [Your Name], or robotic pleasantries. "
-        f"Sign off as '{ident['full_name']}' followed by contact info: Mobile, Email, LinkedIn, and GitHub profile."
+        f"Sign off as '{ident['full_name']}' followed by your contact details."
     )
 
     return hardware_profiler.generate_ai_text(
@@ -111,18 +112,15 @@ def draft_response_content(intent: str, recruiter_name: str, company: str, role:
     ident = platform_utils.get_candidate_identity(config)
     phone = copilot_cfg.get("default_phone", ident["phone"])
     email_addr = ident["email"]
-    linkedin = ident["linkedin"] or "https://linkedin.com/in/yourprofile"
-    github = ident["github"] or "https://github.com/yourusername"
     notice = copilot_cfg.get("notice_period", ident["notice_period"])
     current_ctc = qa_cfg.get("current_ctc_lpa", "12") + " LPA"
     expected_ctc = qa_cfg.get("expected_ctc_lpa", "15") + " LPA"
 
-    signature = (
-        f"Best regards,\n"
-        f"{ident['full_name']}\n"
-        f"Mobile: {phone} | Email: {email_addr}\n"
-        f"LinkedIn: {linkedin} | GitHub: {github}"
-    )
+    signature = f"Best regards,\n{platform_utils.format_contact_block(ident, phone_override=phone)}"
+    links_context = platform_utils.format_social_links(ident)
+    role_label = ident["default_role"]
+    skills_str = ident["core_skills"]
+    exp_str = ident["total_experience"]
 
     # Try Ollama first
     prompt = f"""
@@ -133,16 +131,15 @@ Recruiter Intent: {intent}
 Applied Link Proof: {applied_links_summary}
 Candidate Facts:
 - Candidate Name: {ident['full_name']}
-- Role: Software Engineer ({ident['total_experience']}: {ident['tech_stack']})
-- Current Company: {ident['current_company']}
+- Role & Background: {role_label} ({ident['highest_degree'] + ', ' if ident['highest_degree'] else ''}{exp_str}: {skills_str})
+- Current Organization: {ident['current_company']}
 - Current CTC: {current_ctc}
 - Expected CTC: {expected_ctc}
 - Notice Period: {notice}
 - Location: {ident['location']} (Open to Remote / Relocation / Hybrid)
 - Phone: {phone}
 - Email: {email_addr}
-- LinkedIn: {linkedin}
-- GitHub: {github}
+{f"- Profiles: {links_context}" if links_context else ""}
 - Availability Slots: {slots}
 Recruiter Email Snippet:
 "{original_body[:400]}"
@@ -150,11 +147,8 @@ Recruiter Email Snippet:
 Instructions:
 1. If the recruiter asked about CTC or notice period, explicitly provide Current CTC ({current_ctc}), Expected CTC ({expected_ctc}), and Notice Period ({notice}).
 2. Be direct, courteous, professional, and concise. No generic pleasantries.
-3. Sign off as:
-Best regards,
-{ident['full_name']}
-Mobile: {phone} | Email: {email_addr}
-LinkedIn: {linkedin} | GitHub: {github}
+3. Sign off cleanly as:
+{signature}
 """
     ai_draft = query_ollama_draft(prompt, config)
     if ai_draft and len(ai_draft) > 60 and (ident["first_name"] in ai_draft or "Best regards" in ai_draft or "Regards" in ai_draft):
@@ -166,7 +160,7 @@ LinkedIn: {linkedin} | GitHub: {github}
             f"Hi {greeting_name},\n\n"
             f"Thank you for sharing the application details for the {role_name} role at {company_name}.\n\n"
             f"I have successfully submitted my application via the link provided and attached my updated resume for your records.\n\n"
-            f"I am very excited about the work {company_name} is doing and would welcome the opportunity to discuss how my 3.5 years of experience in Java, Spring Boot microservices, and React can add value to your team.\n\n"
+            f"I am very excited about the work {company_name} is doing and would welcome the opportunity to discuss how my {exp_str} of experience as a {role_label} ({skills_str}) can add value to your team.\n\n"
             f"Looking forward to hearing from you regarding the next steps.\n\n"
             f"{signature}"
         )
@@ -190,8 +184,8 @@ LinkedIn: {linkedin} | GitHub: {github}
             f"• Current CTC: {current_ctc}\n"
             f"• Expected CTC: {expected_ctc}\n"
             f"• Notice Period: {notice}\n"
-            f"• Total & Relevant Experience: 3.5 Years (Java 21, Spring Boot 3, Microservices, React 19, FastAPI, PostgreSQL, AWS)\n"
-            f"• Current Location: Bengaluru (Open to Remote, Hybrid, or Relocation)\n\n"
+            f"• Total & Relevant Experience: {exp_str} ({skills_str})\n"
+            f"• Current Location: {ident['location']} (Open to Remote, Hybrid, or Relocation)\n\n"
             f"I am available for a brief discussion during the following slots:\n"
             f"{slots_formatted}\n\n"
             f"Please let me know a suitable time, and feel free to reach me directly at {phone}. I have also attached my latest resume for your review.\n\n"
@@ -202,14 +196,14 @@ LinkedIn: {linkedin} | GitHub: {github}
         body = (
             f"Hi {greeting_name},\n\n"
             f"Thank you for sharing the assessment details for {company_name}.\n\n"
-            f"I have received the challenge and will complete and submit it within the requested timeframe. I will update you once my submission is complete.\n\n"
+            f"I have received the assessment and will complete and submit it within the requested timeframe. I will update you once my submission is complete.\n\n"
             f"{signature}"
         )
 
     elif intent == "RESUME_REQUEST":
         body = (
             f"Hi {greeting_name},\n\n"
-            f"Thank you for following up! Please find attached my updated resume detailing my background and recent engineering projects across Java, Spring Boot, and modern cloud stacks.\n\n"
+            f"Thank you for following up! Please find attached my updated resume detailing my experience as a {role_label} and key competencies in {skills_str}.\n\n"
             f"I would be glad to walk you through my experience at your convenience.\n\n"
             f"{signature}"
         )
@@ -218,7 +212,7 @@ LinkedIn: {linkedin} | GitHub: {github}
         body = (
             f"Hi {greeting_name},\n\n"
             f"Thank you for letting me know and for taking the time to review my profile for the {role_name} position.\n\n"
-            f"I appreciate your team's consideration and would love to stay in touch for any future opportunities at {company_name} that align with my background in Java and backend architecture.\n\n"
+            f"I appreciate your team's consideration and would love to stay in touch for any future opportunities at {company_name} that align with my background in {skills_str}.\n\n"
             f"Wishing you and the {company_name} team continued success!\n\n"
             f"{signature}"
         )
@@ -227,7 +221,7 @@ LinkedIn: {linkedin} | GitHub: {github}
         body = (
             f"Hi {greeting_name},\n\n"
             f"Thank you for getting in touch regarding opportunities at {company_name}.\n\n"
-            f"I am actively exploring Full Stack and Backend engineering opportunities (Java / Spring Boot / React / Python) and would love to learn more about how I can contribute to your team.\n\n"
+            f"I am actively exploring {role_label} opportunities ({skills_str}) and would love to learn more about how I can contribute to your team.\n\n"
             f"Please let me know if you would like to schedule a brief introductory call.\n\n"
             f"{signature}"
         )
